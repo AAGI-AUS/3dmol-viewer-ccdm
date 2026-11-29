@@ -16,13 +16,27 @@ files — it resolves and streams them live from a shared input-data directory
 on every request. The frontend is a single static HTML file using
 [3Dmol.js](https://3dmol.org) for rendering.
 
+## Viewers
+
+After sign-in the app offers two viewers. Each has its own description file:
+
+| Viewer | Description file | Code |
+|---|---|---|
+| **Curated Effector–Host Interaction Dataset** (the PPI viewer): the 147 curated interactions and their predicted complexes from five methods, with scores and interfaces | [`CURATED_DATASET_VIEWER.md`](CURATED_DATASET_VIEWER.md) | inline in `public/index.html`; `/api/metadata`, `/api/methods`, `/api/structure` in `server.js` |
+| **Structural Benchmark and Conformational Analysis**: 21 experimental complexes, each method's prediction scored against them, and induced folding of the effector | [`STRUCTURAL_BENCHMARK_VIEWER.md`](STRUCTURAL_BENCHMARK_VIEWER.md) | `public/js/benchmark.js`; `/api/benchmark` in `server.js`; data from `benchmark/build-benchmark.py` |
+
+The description files cover how to use each viewer, what its scores mean, where its data
+comes from and its known gaps. This file covers how the app is built. See
+[Structural benchmark](#structural-benchmark-issue-38) below for how the second viewer
+plugs in.
+
 ## System diagram
 
 ```
 Internet
    │
    ▼
- nginx (port 80, reverse proxy)  ──►  Node.js / Express (127.0.0.1:3000)
+ nginx (port 80, reverse proxy)  ──►  Node.js / Express (localhost:3000)
                                             │
                                             │  JWT auth (bcrypt-hashed
                                             │  single admin user)
@@ -70,7 +84,16 @@ Plain Express app, no database. Key pieces:
   library) to avoid pulling in a heavy dependency for two small geometric
   queries.
 
+- **Structural benchmark** (issue #38): `GET /api/benchmark` serves
+  `BENCHMARK_DIR/benchmark.json`, and `GET /api/benchmark/structure/:pdb/:file`
+  serves `BENCHMARK_DIR/structures/<PDB>/<file>.pdb`. Both values are checked
+  against an allow-list before they become a path. Nothing is computed per
+  request: `benchmark/build-benchmark.py` precomputes every metric and
+  superposition (see [Structural benchmark](#structural-benchmark-issue-38)).
+
 ## Frontend (`public/index.html`)
+
+> User-facing description of this viewer: [`CURATED_DATASET_VIEWER.md`](CURATED_DATASET_VIEWER.md).
 
 Single static file: inline CSS (dark theme), inline vanilla JS, 3Dmol.js
 from CDN. No build step. Login screen → sidebar (species/effector
@@ -123,9 +146,62 @@ non-alphanumeric characters), flag any TSV identifier whose normalized form
 matches a directory in some method but whose literal string does not, and
 record the literal on-disk spelling found.
 
+Record that spelling byte for byte. Copy it from the filesystem rather than
+retyping it, and write any invisible non-ASCII character as an escape. The
+`Pst15882` directories contain non-breaking spaces (U+00A0) where the alias
+had ASCII spaces. The normalization step still found the pair, because it
+strips both kinds of space, but the literal lookup failed, so AFM, Boltz-2,
+Chai and ESMFold2 all reported no model for it (#35). The fix was
+`'Pst15882_Puccinia_striiformis\u00A0f._sp.\u00A0tritici_…'`. To verify an
+alias, check every method's resolver against the live data: for each TSV
+identifier, `GET /api/methods/:id` should report a model wherever one exists
+on disk.
+
+## Structural benchmark (issue #38)
+
+> The user-facing documentation, metric definitions, input data and rebuild steps are in
+> [`STRUCTURAL_BENCHMARK_VIEWER.md`](STRUCTURAL_BENCHMARK_VIEWER.md). This section covers how it fits
+> into the app.
+
+After sign-in, a chooser offers two viewers when `/api/benchmark` answers:
+
+- the **Curated Effector–Host Interaction Dataset**, which is the PPI viewer above
+- the **Structural Benchmark and Conformational Analysis**
+
+A switch button in each sidebar swaps between them, and the last one used is
+remembered for the session. The second viewer lives in `public/js/benchmark.js` as one
+`BENCH` object. It is loaded before the main inline script, so a reload with a stored
+token can restore it. It reuses the page's `apiGet`, token, theme state, palettes and
+`heatColor`. It takes its API prefix from `API_BASE`, which is defined inline in
+`index.html`, because the beta proxy rewrites `/api/` only in HTML responses.
+
+**Data** (`benchmark/build-benchmark.py`, run on the VM):
+
+- **Experimental side:** each experimental complex (chain A = effector, B = host) from
+  the manuscript pipeline.
+- **Predicted complexes:** each method's prediction, taking the same model the PPI viewer
+  serves. Its first two chains are relabelled A and B. It is scored with US-align
+  `-mm 1 -ter 1` and per-chain TM-align mode (normalised by the experimental structure)
+  and with DockQ v2, then written out already superposed.
+- **Effector monomers:** each tool's monomer, superposed on the experimental effector.
+- **Induced folding:** the TM-score of the AF2 monomer and of the AFM effector chain, both
+  against the experimental effector, plus ΔTM.
+- **Details:** experimental metadata (`benchmark/experimental_metadata.tsv`) and species
+  from the curated TSV are merged in.
+
+**Viewer.** Both modes draw the experimental structure in fixed greys, so the coloured
+chains on screen are always the prediction.
+
+- **Interface:** computed in the browser from the atoms 3Dmol holds, with a spatial grid.
+  It uses the same rule as `findInterfaceResidues` in `server.js`, and the output was
+  checked to be identical on 7XVG and 7NLJ at 5 and 10 Å. This keeps it off the server,
+  which matters for the Worker's CPU limit.
+- **Clicked residues:** keyed by model file, chain and residue number, so the labels
+  survive a restyle.
+
 ## Deployment
 
-- nginx reverse-proxies port 80 → `127.0.0.1:3000` (Node never exposed
+- nginx reverse-proxies port 80 → `localhost:3000` (Node never exposed
   directly).
 - systemd unit runs `node server.js` with `Restart=on-failure` and
   `PORT`/`INPUT_DATA_DIR`/`ADMIN_PASSWORD`/`JWT_SECRET` set via
@@ -205,7 +281,7 @@ process startup):
 - **Process manager**: systemd unit running `node server.js` directly (no
   PM2, no Docker).
 - **Reverse proxy**: nginx in front of the Node process, proxying to
-  `127.0.0.1:3000`.
+  `localhost:3000`.
 
 `package.json` dependencies (exact):
 ```json
@@ -263,7 +339,10 @@ genuinely-different pair with a similar name can't be silently mismatched.
 identifier and every on-disk directory name per method — lowercase, strip
 every non-alphanumeric character — then flagging any TSV identifier whose
 normalized form matches a directory in some method but whose literal string
-does not; record the literal on-disk spelling found for each such case.)
+does not; record the literal on-disk spelling found for each such case,
+byte for byte — some names contain invisible characters such as
+non-breaking spaces (U+00A0), which must be written as `\u00A0` escapes in
+the table.)
 
 ### 4. Backend — Express server (`server.js`)
 
@@ -465,19 +544,19 @@ behavior):
 Internet
    │
    ▼
- nginx (port 80, reverse proxy)  ──►  Node.js/Express (127.0.0.1:3000)
+ nginx (port 80, reverse proxy)  ──►  Node.js/Express (localhost:3000)
                                             │
                                             reads INPUT_DATA_DIR live,
                                             on every request
 ```
 
 - nginx config: `listen 80 default_server;` (and `[::]:80`), single
-  `location /` block `proxy_pass`-ing to `http://127.0.0.1:3000` with
+  `location /` block `proxy_pass`-ing to `http://localhost:3000` with
   standard `Upgrade`/`Connection`/`Host`/`X-Real-IP` proxy headers and
   `client_max_body_size 50M` (structure files, especially raw PDB/mmCIF with
   large MSAs referenced alongside them, can be large).
 - systemd unit: `Type=simple`, runs as an unprivileged service user,
-  `WorkingDirectory` = app install directory, `ExecStart=/usr/bin/node
+  `WorkingDirectory` = app install directory, `ExecStart=node
   server.js`, `Restart=on-failure`, with `PORT`, `INPUT_DATA_DIR`,
   `ADMIN_PASSWORD`, and `JWT_SECRET` set via `Environment=` lines. **Never
   commit real values for `ADMIN_PASSWORD`/`JWT_SECRET`** — the committed unit

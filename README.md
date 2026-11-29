@@ -12,8 +12,20 @@ A web-based protein structure viewer for effector–host interaction predictions
 - **Live colour pickers** — independently set structure and interface colours for Chain A and Chain B
 - **Display styles** — Cartoon, Stick, Surface
 - **JWT authentication** — login-protected; designed for easy migration to a remote user database
+- **Structural Benchmark and Conformational Analysis** — a second viewer, chosen after sign-in: 21 experimental complexes, each method's prediction superposed and scored against them (TM-score, DockQ), and induced folding of the effector (AF2 monomer vs AlphaFold-Multimer). See [Structural Benchmark](#structural-benchmark-and-conformational-analysis)
 
 > **Rebuilding this app elsewhere?** See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system architecture plus a copy-paste-ready prompt for reconstructing it from scratch with Claude.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, the rules for resolving each method's files, and a rebuild-from-scratch prompt. Links each viewer's description file |
+| [`docs/CURATED_DATASET_VIEWER.md`](docs/CURATED_DATASET_VIEWER.md) | The Curated Effector–Host Interaction Dataset viewer: the dataset, how to use the viewer, its prediction scores, which structure is shown for each method, exports, API and gaps |
+| [`docs/STRUCTURAL_BENCHMARK_VIEWER.md`](docs/STRUCTURAL_BENCHMARK_VIEWER.md) | The Structural Benchmark and Conformational Analysis viewer: how to use it, its metrics, the 21 experimental complexes, how its data is built, its API and known gaps |
+| [`INSTALL.md`](INSTALL.md) | Installation |
+| [`CHANGELOG.md`](CHANGELOG.md) | Changes by release |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
 
 ---
 
@@ -22,7 +34,7 @@ A web-based protein structure viewer for effector–host interaction predictions
 | Key | Label | Models served | Notes |
 |---|---|---|---|
 | `af3` | AlphaFold3 | 1 (top-level `PairName_model.cif`) | the top-ranked of five samples; sample numbers are not a ranking |
-| `afm` | AlphaFold-Multimer | up to 5 (`ranked_0.pdb` … `ranked_4.pdb`) | only the official `ranked_*` files are served — see rule below |
+| `afm` | AlphaFold-Multimer | 1 (`ranked_0.pdb`) | the best-ranked model only (#21); never an unrelaxed fallback — see rule below |
 | `boltz2` | Boltz-2 | 1 (`model_0`) | this pipeline only emits a single model per pair |
 | `chai` | Chai-1 | 1 (`pred.model_idx_<n>.cif`) | the model with the highest `aggregate_score` in `scores.model_idx_<n>.npz`; idx numbers are not a ranking |
 | `esmfold2` | ESMFold2 | 1 (`_structure.cif`) | single-model method |
@@ -76,6 +88,8 @@ AlphaFold3 sanitizes special characters out of job names on submission, and the 
 
 Confirmed characters affected: Greek letters (`α`, `ε`), parentheses, semicolons, and extra whitespace around abbreviations — all silently dropped or collapsed by AF3's sanitizer but preserved by the other four pipelines.
 
+Watch out for invisible characters. The `Pst15882_Puccinia_striiformis f._sp. tritici…` directories use **non-breaking spaces (U+00A0)**, not ordinary spaces. They look the same in a terminal, but they don't match a typed alias, and until #35 all four methods showed "no model" for that pair. Write alias targets byte-for-byte as they are on disk, and use `\u00A0`-style escapes in `server.js` for anything outside ASCII that isn't visible. To check a name, run `ls <dir> | grep <pair> | od -c`; a non-breaking space shows up as `302 240`.
+
 Fix: a static `ID_ALIASES` map in `server.js` (TSV identifier → actual on-disk name), applied only to the `afm`, `boltz2`, `chai`, and `esmfold2` resolvers — never to `af3`, whose directory names already match the TSV identifier for every pair. The map is explicit and static rather than fuzzy-matched at runtime, so a future naming collision can't silently mismatch two different pairs.
 
 ### 2. AFM: only the official `ranked_*.pdb` files are served, with no fallback
@@ -94,7 +108,7 @@ Internet
    ▼
  nginx  ──► proxy_pass ──► Node.js (port 3000)
    │                            │
-   │                            /opt/3dmol-app/
+   │                            <app directory>/
    │                            ├── server.js        # Express API + JWT auth
    │                            ├── package.json
    │                            ├── public/
@@ -121,7 +135,7 @@ bash deploy/setup.sh /path/to/your/input_data
 
 The script installs Node.js 20, configures nginx as a reverse proxy, registers a systemd service, and starts the app on port 80.
 
-After setup, set your credentials in `/etc/systemd/system/3dmol.service`:
+After setup, set your credentials in the `3dmol` service (`sudo systemctl edit --full 3dmol`):
 
 ```ini
 Environment=ADMIN_PASSWORD=your-password
@@ -168,6 +182,7 @@ node server.js
 | `ADMIN_PASSWORD` | yes | Login password for the `admin` user |
 | `JWT_SECRET` | yes | Secret for signing JWT tokens — use a long random string |
 | `PORT` | no (default 3000) | HTTP port the Node app listens on |
+| `BENCHMARK_DIR` | no (default `data/experimental_benchmark` in the app directory) | Output of `benchmark/build-benchmark.py`. If it is missing, the benchmark viewer and the viewer chooser are hidden |
 
 > **Never commit credentials.** Set all secrets via environment variables or the systemd service file on the server. The systemd service file itself should not be committed if it contains real values.
 
@@ -220,6 +235,39 @@ Token expires after 8 hours.
 | GET | `/api/structure/:method/:id/:model/interface` | `?cutoff=10` | `{ cutoff, interface: { A: [...resi], B: [...resi] } }` |
 
 **Interface cutoff** — distance in Ångströms between any atom pair across chains. Min 1 Å, max 30 Å, default 10 Å.
+
+### Structural benchmark
+
+| Method | Endpoint | Returns |
+|--------|----------|---------|
+| GET | `/api/benchmark` | `benchmark.json`: entries with experimental details, per-method complex metrics, monomer metrics and induced folding (404 if `BENCHMARK_DIR` has no data) |
+| GET | `/api/benchmark/structure/:pdb/:file` | PDB file, already superposed on the experimental complex. `:file` is one of `experimental`, `complex_<method>`, `effector_<method>` or `monomer_<af2\|af3\|boltz\|chai\|esmfold2>` |
+
+---
+
+## Structural Benchmark and Conformational Analysis
+
+> **Full documentation:** [`docs/STRUCTURAL_BENCHMARK_VIEWER.md`](docs/STRUCTURAL_BENCHMARK_VIEWER.md)
+
+The second viewer compares predictions with 21 experimentally determined complexes from
+the manuscript benchmark. Its metrics and superpositions are precomputed by
+[`benchmark/build-benchmark.py`](benchmark/build-benchmark.py), using US-align, its
+TM-align mode and DockQ. Every TM-score is normalised by the experimental structure.
+
+- **Experimental complex**: the experimental complex in grey, and the selected method's
+  prediction superposed on it in colour. A table compares all five methods: whole-complex
+  TM-score, DockQ, Fnat, iRMSD, LRMSD, and the TM-score of each chain.
+- **Effector · induced folding**: the experimental effector with the AF2 monomer and the
+  AlphaFold-Multimer effector chain superposed on it. ΔTM is the TM-score of the complex
+  effector minus that of the monomer, so a positive value means the effector gets closer
+  to its bound form when predicted with its host. The other tools' monomers can be added.
+- **Residues and interface**: click a residue to label it. **Highlight Interface**
+  computes the interface in the browser on both complexes shown, using the PPI viewer's
+  rule (any atom within the cutoff of the partner chain).
+- **Overview** of all complexes × methods, with a CSV export.
+
+The experimental structures keep their deposited residue numbering, while predictions are
+numbered along the full-length sequence, so residue numbers differ between the two.
 
 ---
 

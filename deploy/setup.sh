@@ -1,18 +1,27 @@
 #!/bin/bash
-# Full server setup for 3Dmol AlphaFold Multimer Viewer
-# Run as ubuntu user with sudo rights on a fresh Ubuntu 22.04 instance
-# Usage: bash setup.sh [AFM_DIR]
-#   AFM_DIR defaults to /mnt/3dmol/test_data/AFM
+# Server setup for the 3Dmol PPI viewer, on a fresh Ubuntu 22.04 instance.
+# Run from a clone of this repository, as a user with sudo rights:
+#
+#   bash deploy/setup.sh INPUT_DATA_DIR [BENCHMARK_DIR]
+#
+#   INPUT_DATA_DIR  the curated dataset (docs/CURATED_DATASET_VIEWER.md)
+#   BENCHMARK_DIR   optional: output of benchmark/build-benchmark.py
+#                   (docs/STRUCTURAL_BENCHMARK_VIEWER.md)
+#
+# The app runs from this clone; the systemd unit and the nginx site are
+# installed in the system's standard locations.
 
 set -e
 
-AFM_DIR="${1:-/mnt/3dmol/test_data/AFM}"
-APP_DIR="/opt/3dmol-app"
-REPO="https://github.com/KristinaGagalova/3dmol-viewer-ccdm.git"
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+INPUT_DATA_DIR="$(realpath "${1:?usage: bash deploy/setup.sh INPUT_DATA_DIR [BENCHMARK_DIR]}")"
+BENCHMARK_DIR="${2:-$APP_DIR/data/experimental_benchmark}"
+RUN_USER="$(id -un)"
 
 echo "=== 3Dmol Viewer Setup ==="
-echo "App dir : $APP_DIR"
-echo "AFM dir : $AFM_DIR"
+echo "App dir       : $APP_DIR"
+echo "Input data    : $INPUT_DATA_DIR"
+echo "Benchmark data: $BENCHMARK_DIR"
 echo ""
 
 # ── Node.js ──────────────────────────────────────────────────────────────────
@@ -30,23 +39,13 @@ if ! command -v nginx &>/dev/null; then
 fi
 
 # ── App ──────────────────────────────────────────────────────────────────────
-sudo mkdir -p "$APP_DIR"
-sudo chown -R ubuntu:ubuntu "$APP_DIR"
-
-if [ -d "$APP_DIR/.git" ]; then
-  echo "Updating existing installation..."
-  git -C "$APP_DIR" pull
-else
-  echo "Cloning repo..."
-  git clone "$REPO" "$APP_DIR"
-fi
-
 cd "$APP_DIR"
 npm install --omit=dev
 
 # ── systemd service ───────────────────────────────────────────────────────────
-sudo sed "s|AFM_DIR=.*|AFM_DIR=$AFM_DIR|" deploy/3dmol.service \
-  | sudo tee /etc/systemd/system/3dmol.service > /dev/null
+sed -e "s|@USER@|$RUN_USER|" -e "s|@APP_DIR@|$APP_DIR|" \
+    -e "s|@INPUT_DATA_DIR@|$INPUT_DATA_DIR|" -e "s|@BENCHMARK_DIR@|$BENCHMARK_DIR|" \
+    deploy/3dmol.service | sudo tee /etc/systemd/system/3dmol.service > /dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable 3dmol
 sudo systemctl restart 3dmol
@@ -59,9 +58,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 echo ""
 echo "=== Setup complete ==="
-echo "App: http://$(curl -s ifconfig.me 2>/dev/null || echo '<server-ip>')"
-echo ""
-echo "IMPORTANT: set your credentials in /etc/systemd/system/3dmol.service:"
+echo "IMPORTANT: set your credentials in the 3dmol service (sudo systemctl edit --full 3dmol):"
 echo "  Environment=ADMIN_PASSWORD=your-password"
 echo "  Environment=JWT_SECRET=your-secret"
-echo "Then: sudo systemctl daemon-reload && sudo systemctl restart 3dmol"
+echo "Then: sudo systemctl restart 3dmol"
