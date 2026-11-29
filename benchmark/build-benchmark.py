@@ -139,6 +139,13 @@ if os.path.exists(METADATA_TSV):
 else:
     print(f"note: no {METADATA_TSV}, entries will have no experimental details")
 
+# Pathogen and plant species per pair, from the curated dataset the PPI viewer reads.
+CURATED_TSV = os.environ.get("CURATED_TSV", "/mnt/structures-server/input_data/metadata_curated_positive.tsv")
+species = {}
+if os.path.exists(CURATED_TSV):
+    for r in csv.DictReader(open(CURATED_TSV, encoding="utf-8"), delimiter="	"):
+        species[r["Identifier"]] = (r.get("Pathogen Species", "").strip(), r.get("Plant species", "").strip())
+
 manifest = [r for r in csv.DictReader(open(os.path.join(EXP_DIR, "manifest.csv"))) if r["role"] == "scored_complex_PDB"]
 entries = []
 for r in manifest:
@@ -195,6 +202,7 @@ for r in manifest:
 
     entries.append({
         "pdb": pdb, "pair": pair, "effector": r["effector"], "allele": r["allele"], "host": r["host"],
+        "pathogen_species": species.get(pair, ("", ""))[0], "plant_species": species.get(pair, ("", ""))[1],
         "confidence": r["confidence"], "n_eff_copies": int(r["n_eff_copies"]), "n_host_copies": int(r["n_host_copies"]),
         "deposited_chains": {"effector": r["deposited_effector_chain"], "host": r["deposited_host_chain"]},
         "experiment": experiment.get(pdb),

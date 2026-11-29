@@ -103,16 +103,32 @@ const BENCH = (() => {
   // ── Entry list ────────────────────────────────────────────────────────────
   function label(e) { return `${e.allele || e.effector} – ${e.host}`; }
 
+  // "Puccinia graminis f. sp. tritici" -> names in italics, rank markers
+  // (f. sp., subsp., pv., var.) upright, as species are normally written.
+  const RANKS = new Set(['f.', 'sp.', 'subsp.', 'pv.', 'var.', 'f.sp.']);
+  function speciesHtml(name) {
+    return name.split(/\s+/).filter(Boolean)
+      .map(w => RANKS.has(w) ? esc(w) : `<i>${esc(w)}</i>`).join(' ');
+  }
+  // Pathogen → plant, falling back to the pair identifier without underscores.
+  function originHtml(e) {
+    if (e.pathogen_species && e.plant_species) return `${speciesHtml(e.pathogen_species)} → ${speciesHtml(e.plant_species)}`;
+    return esc((e.pair || '').replace(/_+/g, ' '));
+  }
+  function originText(e) {
+    return e.pathogen_species && e.plant_species ? `${e.pathogen_species} → ${e.plant_species}` : (e.pair || '').replace(/_+/g, ' ');
+  }
+
   function renderList() {
     const q = ($('bench-search').value || '').toLowerCase();
     const rows = data.entries.filter(e =>
-      !q || [e.pdb, e.effector, e.allele, e.host, e.pair].some(s => (s || '').toLowerCase().includes(q)));
+      !q || [e.pdb, e.effector, e.allele, e.host, e.pair, e.pathogen_species, e.plant_species].some(s => (s || '').toLowerCase().includes(q)));
     $('bench-count').textContent = rows.length;
     $('bench-entry-list').innerHTML = rows.map(e => {
       const af3 = e.complexes.af3;
       const best = Math.max(...Object.values(e.complexes).filter(Boolean).map(c => (c.dockq && c.dockq.DockQ) || 0));
       return `<div class="pair-item bench-item${entry && entry.pdb === e.pdb ? ' selected' : ''}" onclick="BENCH.select('${e.pdb}')"
-                   title="${esc(e.pair)}">
+                   title="${esc(originText(e))}">
         ${pdbLink(e.pdb)}${esc(label(e))}
         <span class="bench-best" title="Best DockQ across methods" style="color:${heatColor(best, 1)}">${fmt(best)}</span>
       </div>`;
@@ -149,7 +165,7 @@ const BENCH = (() => {
            ${esc(e.deposited_chains.host)}). Curation flag: ${esc(e.confidence)}.</div>` : '';
     $('bench-head').innerHTML = `
       <div class="sel-name">${esc(label(e))}</div>
-      <div class="sel-sub">${esc(e.pair)}</div>
+      <div class="sel-sub">${originHtml(e)}</div>
       <div class="sel-sub">${pdbLink(e.pdb, `Open ${e.pdb} in the RCSB PDB ↗`, 'bench-pdb-open')}</div>
       <div class="sel-sub">Chain A = effector, chain B = host</div>${experimentDetails(e.experiment)}${copies}`;
 
@@ -368,7 +384,7 @@ const BENCH = (() => {
   }
 
   function downloadCsv() {
-    const head = ['pdb', 'pair', 'effector', 'allele', 'host', 'confidence', 'exp_method', 'resolution_A', 'released',
+    const head = ['pdb', 'pair', 'effector', 'allele', 'host', 'pathogen_species', 'plant_species', 'confidence', 'exp_method', 'resolution_A', 'released',
                   'effector_construct', 'host_construct', 'kind', 'tool',
                   'tm_complex', 'rmsd_complex', 'dockq', 'fnat', 'irmsd', 'lrmsd', 'tm_effector', 'rmsd_effector',
                   'tm_host', 'rmsd_host', 'tm', 'rmsd', 'ptm'];
@@ -376,7 +392,7 @@ const BENCH = (() => {
     const q = v => (v === null || v === undefined) ? '' : (typeof v === 'string' && /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
     for (const e of data.entries) {
       const x = e.experiment || {};
-      const base = [e.pdb, e.pair, e.effector, e.allele, e.host, e.confidence,
+      const base = [e.pdb, e.pair, e.effector, e.allele, e.host, e.pathogen_species, e.plant_species, e.confidence,
                     x.method, x.resolution, x.released, x.effector_construct, x.host_construct];
       for (const [m, c] of Object.entries(e.complexes)) {
         if (!c) continue;
