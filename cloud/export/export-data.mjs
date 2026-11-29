@@ -178,7 +178,7 @@ const ID_ALIASES = {
   'PexRD2_Phytophthora_infestans_MAPKKK_Solanum_tuberosum':
     'PexRD2_Phytophthora_infestans_MAPKKKε_Solanum_tuberosum',
   'Pst15882_Puccinia_striiformisf._sp.tritici_TaMYB50_Triticum_aestivum':
-    'Pst15882_Puccinia_striiformis f._sp. tritici_TaMYB50_Triticum_aestivum', // U+00A0 on disk (#35)
+    'Pst15882_Puccinia_striiformis\u00A0f._sp.\u00A0tritici_TaMYB50_Triticum_aestivum', // U+00A0 on disk (#35)
   'SnTox1_Parastagonospora_nodorum_Snn1Snn1-B1_Triticum_aestivum':
     'SnTox1_Parastagonospora_nodorum_Snn1(Snn1-B1)_Triticum_aestivum',
   'VdCE11_Verticillium_dahliae_GhAP1_Gossypium_hirsutum_Arabidopsis_thaliana':
