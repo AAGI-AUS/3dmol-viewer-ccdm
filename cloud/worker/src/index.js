@@ -135,6 +135,32 @@ async function readStructure(env, data, method, id, model) {
   return { entry, obj };
 }
 
+// ── Structural benchmark (issue #38) ────────────────────────────────────────
+// Same routes and checks as server.js; nothing is computed here.
+const BENCHMARK_FILE = /^(experimental|(complex|effector)_(af3|afm|boltz2|chai|esmfold2)|monomer_(af2|af3|boltz|chai|esmfold2))$/;
+
+async function handleBenchmark(env, parts) {
+  if (parts.length === 1) {
+    const obj = await env.STRUCTURES.get('benchmark/benchmark.json');
+    if (!obj) return fail(404, 'Experimental comparison not available');
+    return new Response(obj.body, {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, max-age=300' },
+    });
+  }
+  const [, kind, pdb, file] = parts;
+  if (parts.length !== 4 || kind !== 'structure' || !/^[0-9A-Z]{4}$/.test(pdb) || !BENCHMARK_FILE.test(file)) {
+    return fail(404, 'Not found');
+  }
+  const obj = await env.STRUCTURES.get(`benchmark/structures/${pdb}/${file}.pdb`);
+  if (!obj) return fail(404, 'Not found');
+  return new Response(obj.body, {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8', 'X-File-Format': 'pdb',
+      'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 // ── Access requests ──────────────────────────────────────────────────────────
 // The one write the public can make: a request for an account, stored for you
 // to review (see cloud/supabase/access-requests.sql). The CAPTCHA is checked
@@ -222,6 +248,14 @@ async function handleApi(request, env, url) {
     token = auth.slice(7);
     try { await verifyToken(token, env); } catch { return fail(401, 'Invalid or expired token'); }
     audience = 'full';
+  }
+
+  // Structural Benchmark (issue #38): precomputed files in R2 under
+  // benchmark/, written by cloud/scripts/upload-benchmark.mjs. Signed-in users
+  // only; demo visitors get a 401, so the page never offers that viewer.
+  if (parts[0] === 'benchmark') {
+    if (audience === 'demo') return fail(401, 'Sign in to see the structural benchmark');
+    return handleBenchmark(env, parts);
   }
 
   const data = await loadData(env, token, audience);

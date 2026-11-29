@@ -284,14 +284,14 @@ Both routes need the same Bearer token as the rest of the API.
 - On beta (`/beta/`), the page passes `API_BASE` to `public/js/benchmark.js`. nginx
   rewrites `/api/` only in HTML, so a separate script needs the prefix handed to it.
 
-**Cloud** (Cloudflare Worker): not deployed yet. The plan:
+**Cloud** (Cloudflare Worker):
 
 - The Worker serves the same two routes from R2, under the `benchmark/` prefix, to
-  signed-in users only. Demo visitors don't get the benchmark viewer.
-- The `BENCHMARK_DIR` contents are uploaded to that prefix.
-
-The interface is already computed in the browser, so the Worker's CPU limit doesn't
-apply to it.
+  signed-in users only. Demo visitors get a 401, so the page doesn't offer them the
+  benchmark viewer.
+- Upload the data with `node cloud/scripts/upload-benchmark.mjs "$BENCHMARK_DIR"` (see
+  `cloud/README.md`).
+- The interface is computed in the browser, so the Worker's CPU limit doesn't apply to it.
 
 ---
 

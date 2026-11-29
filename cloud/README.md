@@ -38,6 +38,7 @@ Browser ──► Cloudflare Worker "ppi-viewer"
 | `supabase/schema.sql` | Tables and row-level security |
 | `scripts/load-supabase.mjs` | Upserts the export into Supabase and removes rows no longer exported |
 | `scripts/upload-r2.mjs` | Uploads the structure files to R2 via the Cloudflare API |
+| `scripts/upload-benchmark.mjs` | Uploads the Structural Benchmark data (`BENCHMARK_DIR`) to R2 under `benchmark/` (issue #38) |
 | `worker/` | The Worker (`wrangler.jsonc`, `src/`) and `test/interface-equivalence.mjs` |
 
 ## Updating the data after new predictions
@@ -53,6 +54,17 @@ node cloud/scripts/load-supabase.mjs "$EXPORT_DIR"
 ```
 
 The Worker caches metadata for five minutes, so changes show up within that.
+
+The Structural Benchmark viewer has its own data. After rebuilding it with
+`benchmark/build-benchmark.py` (see `docs/STRUCTURAL_BENCHMARK_VIEWER.md`), upload it with:
+
+```bash
+node cloud/scripts/upload-benchmark.mjs "$BENCHMARK_DIR"
+```
+
+This writes `benchmark/benchmark.json` and `benchmark/structures/<PDB>/*.pdb`, about 82 MB.
+The Worker serves them on `/api/benchmark` to signed-in users only, so demo visitors don't
+get the benchmark viewer.
 
 ## Deploying code
 
