@@ -19,17 +19,21 @@ Metrics use the same tools as the manuscript benchmark pipeline:
   DockQ     interface (v2, mapping AB:AB)
 
 Usage (on the VM, in a venv with gemmi + DockQ, and USalign on PATH or $USALIGN):
-  python build-benchmark.py EXP_DIR MONOMER_DIR COMPLEX_DIR OUT
+  python build-benchmark.py EXP_DIR MONOMER_DIR COMPLEX_DIR OUT [METADATA_TSV]
     EXP_DIR      unzipped experimental_structures/ (has manifest.csv)
     MONOMER_DIR  folder holding the unzipped <tool>_monomers/ folders and
                  effector_monomer_ptm_5tool.csv
     COMPLEX_DIR  the cloud export's structures/ folder (<method>/<pair>/model_0.*),
                  i.e. the same model per method that the PPI viewer serves
+    METADATA_TSV experimental details per PDB entry (method, resolution, release
+                 date, constructs); defaults to experimental_metadata.tsv next to
+                 this script
 """
 import csv, glob, json, os, re, subprocess, sys, tempfile
 import gemmi
 
 EXP_DIR, MONO_DIR, COMPLEX_DIR, OUT = sys.argv[1:5]
+METADATA_TSV = sys.argv[5] if len(sys.argv) > 5 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "experimental_metadata.tsv")
 USALIGN = os.environ.get("USALIGN", "USalign")
 DOCKQ = os.environ.get("DOCKQ", "DockQ")
 
@@ -127,6 +131,14 @@ ptm = {}
 for r in csv.DictReader(open(os.path.join(MONO_DIR, "effector_monomer_ptm_5tool.csv"))):
     ptm[r["effector"].lower()] = {t: (float(r[col]) if r.get(col) else None) for t, col in TOOLS.items()}
 
+experiment = {}
+if os.path.exists(METADATA_TSV):
+    for r in csv.DictReader(open(METADATA_TSV, encoding="utf-8"), delimiter="	"):
+        experiment[r["pdb"]] = {"method": r["method"], "resolution": float(r["resolution_A"]), "released": r["released"],
+                                "effector_construct": r["effector_construct"], "host_construct": r["host_construct"]}
+else:
+    print(f"note: no {METADATA_TSV}, entries will have no experimental details")
+
 manifest = [r for r in csv.DictReader(open(os.path.join(EXP_DIR, "manifest.csv"))) if r["role"] == "scored_complex_PDB"]
 entries = []
 for r in manifest:
@@ -185,6 +197,7 @@ for r in manifest:
         "pdb": pdb, "pair": pair, "effector": r["effector"], "allele": r["allele"], "host": r["host"],
         "confidence": r["confidence"], "n_eff_copies": int(r["n_eff_copies"]), "n_host_copies": int(r["n_host_copies"]),
         "deposited_chains": {"effector": r["deposited_effector_chain"], "host": r["deposited_host_chain"]},
+        "experiment": experiment.get(pdb),
         "complexes": complexes, "monomers": monomers, "induced_folding": induced,
     })
 

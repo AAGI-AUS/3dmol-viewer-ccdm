@@ -93,6 +93,13 @@ const BENCH = (() => {
            ` prediction is the same model the PPI viewer shows.`;
   }
 
+  // Link to the entry on RCSB. stopPropagation keeps a click on the link from
+  // also selecting the row it sits in.
+  const RCSB = pdb => `https://www.rcsb.org/structure/${pdb}`;
+  const pdbLink = (pdb, text = pdb, cls = 'bench-pdb') =>
+    `<a class="${cls}" href="${RCSB(pdb)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
+        title="Open ${pdb} in the RCSB Protein Data Bank">${text}</a>`;
+
   // ── Entry list ────────────────────────────────────────────────────────────
   function label(e) { return `${e.allele || e.effector} – ${e.host}`; }
 
@@ -106,7 +113,7 @@ const BENCH = (() => {
       const best = Math.max(...Object.values(e.complexes).filter(Boolean).map(c => (c.dockq && c.dockq.DockQ) || 0));
       return `<div class="pair-item bench-item${entry && entry.pdb === e.pdb ? ' selected' : ''}" onclick="BENCH.select('${e.pdb}')"
                    title="${esc(e.pair)}">
-        <span class="bench-pdb">${e.pdb}</span>${esc(label(e))}
+        ${pdbLink(e.pdb)}${esc(label(e))}
         <span class="bench-best" title="Best DockQ across methods" style="color:${heatColor(best, 1)}">${fmt(best)}</span>
       </div>`;
     }).join('') || '<div class="pair-empty">No match</div>';
@@ -143,14 +150,31 @@ const BENCH = (() => {
     $('bench-head').innerHTML = `
       <div class="sel-name">${esc(label(e))}</div>
       <div class="sel-sub">${esc(e.pair)}</div>
-      <div class="sel-sub"><a href="https://www.rcsb.org/structure/${e.pdb}" target="_blank" rel="noopener noreferrer">PDB ${e.pdb}</a>
-        · chain A = effector, chain B = host</div>${copies}`;
+      <div class="sel-sub">${pdbLink(e.pdb, `Open ${e.pdb} in the RCSB PDB ↗`, 'bench-pdb-open')}</div>
+      <div class="sel-sub">Chain A = effector, chain B = host</div>${experimentDetails(e.experiment)}${copies}`;
 
     $('bench-mode-complex').classList.toggle('active', mode === 'complex');
     $('bench-mode-effector').classList.toggle('active', mode === 'effector');
     $('bench-complex').style.display = mode === 'complex' ? '' : 'none';
     $('bench-effector').style.display = mode === 'effector' ? '' : 'none';
     if (mode === 'complex') renderComplex(); else renderEffector();
+  }
+
+  // A construct reads "C4B8B8, res 22–113 (of 113 aa)"; link the accession
+  // when it is a UniProt one.
+  function construct(text) {
+    const m = /^([A-Z][0-9][A-Z0-9]{3}[0-9](?:[A-Z0-9]{4})?)(,.*)$/.exec(text || '');
+    return m ? `<a href="https://www.uniprot.org/uniprotkb/${m[1]}" target="_blank" rel="noopener noreferrer">${m[1]}</a>${esc(m[2])}`
+             : esc(text || '—');
+  }
+
+  function experimentDetails(x) {
+    if (!x) return '';
+    return `<table class="bench-meta">
+      <tr><th>Method</th><td>${esc(x.method)}, ${x.resolution} Å resolution</td></tr>
+      <tr><th>Released</th><td>${esc(x.released)}</td></tr>
+      <tr><th>Effector</th><td>${construct(x.effector_construct)}</td></tr>
+      <tr><th>Host</th><td>${construct(x.host_construct)}</td></tr></table>`;
   }
 
   function heatCell(v, d = 2, invert = false, max = 1) {
@@ -315,7 +339,8 @@ const BENCH = (() => {
       const best = Math.max(...vals.filter(v => v !== null && v !== undefined));
       const i = e.induced_folding;
       return `<tr onclick="BENCH.closeOverview(); BENCH.select('${e.pdb}')" style="cursor:pointer">
-        <th class="ov-name"><span class="bench-pdb">${e.pdb}</span>${esc(label(e))}</th>
+        <th class="ov-name">${pdbLink(e.pdb)}${esc(label(e))}</th>
+        <td class="ov-exp">${e.experiment ? `${esc(e.experiment.method)} ${e.experiment.resolution} Å` : '—'}</td>
         ${vals.map(v => v === null || v === undefined ? '<td class="na">—</td>'
           : `<td style="background:${heatColor(v, .30)}${v === best ? ';font-weight:700' : ''}">${fmt(v)}</td>`).join('')}
         <td class="sep"></td>${heatCell(e.monomers.af2 && e.monomers.af2.tm)}${heatCell(i && i.tm_afm_effector)}
@@ -328,28 +353,31 @@ const BENCH = (() => {
     let extra = '';
     if (overviewMetric === 'dockq') {
       const counts = Object.keys(METHOD_LABEL).map(m => data.entries.filter(e => e.complexes[m] && ((e.complexes[m].dockq || {}).DockQ || 0) >= 0.23).length);
-      extra = `<tr class="ov-foot"><th>Acceptable or better (≥ 0.23)</th>${counts.map(n => `<td>${n}</td>`).join('')}<td class="sep"></td><td colspan="3"></td></tr>`;
+      extra = `<tr class="ov-foot"><th>Acceptable or better (≥ 0.23)</th><td></td>${counts.map(n => `<td>${n}</td>`).join('')}<td class="sep"></td><td colspan="3"></td></tr>`;
     }
     $('bench-overview-body').innerHTML = `
       <table class="bench-table ov">
-        <thead><tr><th>Complex</th>${Object.values(METHOD_LABEL).map(l => `<th>${l}</th>`).join('')}
+        <thead><tr><th>Complex</th><th>Experiment</th>${Object.values(METHOD_LABEL).map(l => `<th>${l}</th>`).join('')}
           <th class="sep"></th><th title="TM-score of the AF2 monomer vs the experimental effector">AF2 mono</th>
           <th title="TM-score of the AFM complex's effector chain vs the experimental effector">AFM eff.</th><th>ΔTM</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr class="ov-foot"><th>Mean</th>${means}<td class="sep"></td><td colspan="3"></td></tr>${extra}</tfoot>
+        <tfoot><tr class="ov-foot"><th>Mean</th><td></td>${means}<td class="sep"></td><td colspan="3"></td></tr>${extra}</tfoot>
       </table>
       <div class="bench-note" style="margin-top:12px">${esc(toolNote())} DockQ bands: ≥ 0.80 high, 0.49–0.80 medium,
         0.23–0.49 acceptable, below 0.23 incorrect. Click a row to open that complex.</div>`;
   }
 
   function downloadCsv() {
-    const head = ['pdb', 'pair', 'effector', 'allele', 'host', 'confidence', 'kind', 'tool',
+    const head = ['pdb', 'pair', 'effector', 'allele', 'host', 'confidence', 'exp_method', 'resolution_A', 'released',
+                  'effector_construct', 'host_construct', 'kind', 'tool',
                   'tm_complex', 'rmsd_complex', 'dockq', 'fnat', 'irmsd', 'lrmsd', 'tm_effector', 'rmsd_effector',
                   'tm_host', 'rmsd_host', 'tm', 'rmsd', 'ptm'];
     const lines = [head.join(',')];
     const q = v => (v === null || v === undefined) ? '' : (typeof v === 'string' && /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
     for (const e of data.entries) {
-      const base = [e.pdb, e.pair, e.effector, e.allele, e.host, e.confidence];
+      const x = e.experiment || {};
+      const base = [e.pdb, e.pair, e.effector, e.allele, e.host, e.confidence,
+                    x.method, x.resolution, x.released, x.effector_construct, x.host_construct];
       for (const [m, c] of Object.entries(e.complexes)) {
         if (!c) continue;
         const d = c.dockq || {};
