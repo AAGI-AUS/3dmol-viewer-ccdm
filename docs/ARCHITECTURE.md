@@ -129,7 +129,7 @@ retyping it, and write any invisible non-ASCII character as an escape. The
 had ASCII spaces. The normalization step still found the pair, because it
 strips both kinds of space, but the literal lookup failed, so AFM, Boltz-2,
 Chai and ESMFold2 all reported no model for it (#35). The fix was
-`'Pst15882_Puccinia_striiformis f._sp. tritici_…'`. To verify an
+`'Pst15882_Puccinia_striiformis\u00A0f._sp.\u00A0tritici_…'`. To verify an
 alias, check every method's resolver against the live data: for each TSV
 identifier, `GET /api/methods/:id` should report a model wherever one exists
 on disk.
@@ -276,7 +276,7 @@ every non-alphanumeric character — then flagging any TSV identifier whose
 normalized form matches a directory in some method but whose literal string
 does not; record the literal on-disk spelling found for each such case,
 byte for byte — some names contain invisible characters such as
-non-breaking spaces (U+00A0), which must be written as ` ` escapes in
+non-breaking spaces (U+00A0), which must be written as `\u00A0` escapes in
 the table.)
 
 ### 4. Backend — Express server (`server.js`)
