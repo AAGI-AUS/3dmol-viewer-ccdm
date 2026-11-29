@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `Pst15882_Puccinia_striiformisf._sp.tritici_TaMYB50_Triticum_aestivum` now shows its
+  AlphaFold-Multimer, Boltz-2, Chai-1 and ESMFold2 models. The directories on disk use
+  non-breaking spaces (U+00A0), and the alias was written with ordinary spaces, so only
+  AF3 was found (#35)
+
 ## [1.2.1] - 2026-11-19
 
 ### Added

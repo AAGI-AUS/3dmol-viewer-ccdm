@@ -333,8 +333,9 @@ const ID_ALIASES = {
     'AvrBs3_Xanthomonas_campestris_pv._vesicatoria_Caimpα1_Capsicum_annuum',
   'PexRD2_Phytophthora_infestans_MAPKKK_Solanum_tuberosum':
     'PexRD2_Phytophthora_infestans_MAPKKKε_Solanum_tuberosum',
+  // The on-disk name uses non-breaking spaces (U+00A0), not ASCII spaces (#35).
   'Pst15882_Puccinia_striiformisf._sp.tritici_TaMYB50_Triticum_aestivum':
-    'Pst15882_Puccinia_striiformis f._sp. tritici_TaMYB50_Triticum_aestivum',
+    'Pst15882_Puccinia_striiformis f._sp. tritici_TaMYB50_Triticum_aestivum',
   'SnTox1_Parastagonospora_nodorum_Snn1Snn1-B1_Triticum_aestivum':
     'SnTox1_Parastagonospora_nodorum_Snn1(Snn1-B1)_Triticum_aestivum',
   'VdCE11_Verticillium_dahliae_GhAP1_Gossypium_hirsutum_Arabidopsis_thaliana':
