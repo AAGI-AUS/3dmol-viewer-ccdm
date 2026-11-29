@@ -140,7 +140,10 @@ else:
     print(f"note: no {METADATA_TSV}, entries will have no experimental details")
 
 # Pathogen and plant species per pair, from the curated dataset the PPI viewer reads.
-CURATED_TSV = os.environ.get("CURATED_TSV", "/mnt/structures-server/input_data/metadata_curated_positive.tsv")
+# Defaults to the app's own data folder, the same default server.js uses.
+CURATED_TSV = os.environ.get("CURATED_TSV") or os.path.join(
+    os.environ.get("INPUT_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "input_data"),
+    "metadata_curated_positive.tsv")
 species = {}
 if os.path.exists(CURATED_TSV):
     for r in csv.DictReader(open(CURATED_TSV, encoding="utf-8"), delimiter="	"):

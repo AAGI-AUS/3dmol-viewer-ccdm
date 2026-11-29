@@ -224,8 +224,8 @@ The model segment is always `0`, because only the best-ranked model is served.
 
 ## Data layout
 
-The viewer reads everything live from `INPUT_DATA_DIR`, which defaults to
-`/mnt/structures-server/input_data`:
+The viewer reads everything live from `INPUT_DATA_DIR`. Set it in the service
+environment; if it is unset, it defaults to `data/input_data` inside the app directory:
 
 ```
 INPUT_DATA_DIR/

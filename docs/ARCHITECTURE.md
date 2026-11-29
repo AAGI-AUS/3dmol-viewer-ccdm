@@ -36,7 +36,7 @@ plugs in.
 Internet
    │
    ▼
- nginx (port 80, reverse proxy)  ──►  Node.js / Express (127.0.0.1:3000)
+ nginx (port 80, reverse proxy)  ──►  Node.js / Express (localhost:3000)
                                             │
                                             │  JWT auth (bcrypt-hashed
                                             │  single admin user)
@@ -201,7 +201,7 @@ chains on screen are always the prediction.
 
 ## Deployment
 
-- nginx reverse-proxies port 80 → `127.0.0.1:3000` (Node never exposed
+- nginx reverse-proxies port 80 → `localhost:3000` (Node never exposed
   directly).
 - systemd unit runs `node server.js` with `Restart=on-failure` and
   `PORT`/`INPUT_DATA_DIR`/`ADMIN_PASSWORD`/`JWT_SECRET` set via
@@ -281,7 +281,7 @@ process startup):
 - **Process manager**: systemd unit running `node server.js` directly (no
   PM2, no Docker).
 - **Reverse proxy**: nginx in front of the Node process, proxying to
-  `127.0.0.1:3000`.
+  `localhost:3000`.
 
 `package.json` dependencies (exact):
 ```json
@@ -544,19 +544,19 @@ behavior):
 Internet
    │
    ▼
- nginx (port 80, reverse proxy)  ──►  Node.js/Express (127.0.0.1:3000)
+ nginx (port 80, reverse proxy)  ──►  Node.js/Express (localhost:3000)
                                             │
                                             reads INPUT_DATA_DIR live,
                                             on every request
 ```
 
 - nginx config: `listen 80 default_server;` (and `[::]:80`), single
-  `location /` block `proxy_pass`-ing to `http://127.0.0.1:3000` with
+  `location /` block `proxy_pass`-ing to `http://localhost:3000` with
   standard `Upgrade`/`Connection`/`Host`/`X-Real-IP` proxy headers and
   `client_max_body_size 50M` (structure files, especially raw PDB/mmCIF with
   large MSAs referenced alongside them, can be large).
 - systemd unit: `Type=simple`, runs as an unprivileged service user,
-  `WorkingDirectory` = app install directory, `ExecStart=/usr/bin/node
+  `WorkingDirectory` = app install directory, `ExecStart=node
   server.js`, `Restart=on-failure`, with `PORT`, `INPUT_DATA_DIR`,
   `ADMIN_PASSWORD`, and `JWT_SECRET` set via `Environment=` lines. **Never
   commit real values for `ADMIN_PASSWORD`/`JWT_SECRET`** — the committed unit

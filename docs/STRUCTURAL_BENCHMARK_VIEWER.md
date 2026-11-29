@@ -181,8 +181,9 @@ precomputed once, on the VM, by
 
 ### Inputs
 
-These come from the manuscript benchmark, on Acacia at
-`pawsey1142:pavel-structuralbio-phd/chapter1/benchmarking_datasets/`:
+These come from the manuscript benchmark's data release, which has two parts: the
+experimental structures and the effector monomer predictions. Unzip them into one working
+folder (`WORK` below):
 
 - `experimental_structures/experimental_structures.zip`: 21 subdirectories, one per PDB
   entry, each with:
@@ -198,11 +199,12 @@ These come from the manuscript benchmark, on Acacia at
 
 Other inputs:
 
-- **Predicted complexes:** from the cloud export, `/mnt/3dmol/cloud_export/structures`.
-  This is the same model of each method that the dataset viewer serves (AF3 top-ranked,
-  Chai-1 best `aggregate_score`, and so on).
-- **Species:** from the curated dataset TSV (`CURATED_TSV`, by default
-  `/mnt/structures-server/input_data/metadata_curated_positive.tsv`).
+- **Predicted complexes:** the `structures/` folder of the cloud export
+  (`cloud/export/export-data.mjs`), laid out as `<method>/<pair>/model_0.<ext>`. This is
+  the same model of each method that the dataset viewer serves (AF3 top-ranked, Chai-1 best
+  `aggregate_score`, and so on).
+- **Species:** from the curated dataset TSV, `INPUT_DATA_DIR/metadata_curated_positive.tsv`
+  (override with `CURATED_TSV`).
 - **Experimental details:** from
   [`benchmark/experimental_metadata.tsv`](../benchmark/experimental_metadata.tsv).
 
@@ -224,7 +226,7 @@ Other inputs:
 
 ### Tools
 
-The tools are on the VM, in `/mnt/3dmol/experimental_benchmark/tools`:
+Install the tools in a `tools/` folder inside `WORK`:
 
 - **US-align**, built from https://github.com/pylelab/USalign (version 20261019)
 - **a venv** with DockQ 2.1.3 and gemmi 0.7.5
@@ -234,12 +236,14 @@ The versions used are recorded in `benchmark.json` under `tools`.
 ### Rebuild
 
 ```bash
-cd /mnt/3dmol/experimental_benchmark          # unzipped inputs in unz/, the PTM CSV copied into unz/
-T=$PWD/tools
-USALIGN=$T/USalign/USalign DOCKQ=$T/venv/bin/DockQ $T/venv/bin/python build-benchmark.py \
+# From WORK: inputs unzipped in unz/, the PTM CSV copied into unz/.
+# INPUT_DATA_DIR, EXPORT_DIR and BENCHMARK_DIR are your own locations.
+T=tools
+INPUT_DATA_DIR=$INPUT_DATA_DIR USALIGN=$T/USalign/USalign DOCKQ=$T/venv/bin/DockQ \
+  $T/venv/bin/python path/to/repo/benchmark/build-benchmark.py \
   unz/experimental_structures/experimental_structures unz \
-  /mnt/3dmol/cloud_export/structures /mnt/structures-server/experimental_benchmark \
-  experimental_metadata.tsv
+  "$EXPORT_DIR/structures" "$BENCHMARK_DIR" \
+  path/to/repo/benchmark/experimental_metadata.tsv
 ```
 
 A rebuild takes about 3.5 minutes and writes about 82 MB to `BENCHMARK_DIR`:
@@ -274,7 +278,8 @@ Both routes need the same Bearer token as the rest of the API.
 
 **VM** (`server.js`):
 
-- Set `BENCHMARK_DIR`. The default is `/mnt/structures-server/experimental_benchmark`.
+- Set `BENCHMARK_DIR`. If it is unset, it defaults to `data/experimental_benchmark`
+  inside the app directory.
 - No other configuration is needed.
 - On beta (`/beta/`), the page passes `API_BASE` to `public/js/benchmark.js`. nginx
   rewrites `/api/` only in HTML, so a separate script needs the prefix handed to it.

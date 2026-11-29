@@ -108,7 +108,7 @@ Internet
    ▼
  nginx  ──► proxy_pass ──► Node.js (port 3000)
    │                            │
-   │                            /opt/3dmol-app/
+   │                            <app directory>/
    │                            ├── server.js        # Express API + JWT auth
    │                            ├── package.json
    │                            ├── public/
@@ -135,7 +135,7 @@ bash deploy/setup.sh /path/to/your/input_data
 
 The script installs Node.js 20, configures nginx as a reverse proxy, registers a systemd service, and starts the app on port 80.
 
-After setup, set your credentials in `/etc/systemd/system/3dmol.service`:
+After setup, set your credentials in the `3dmol` service (`sudo systemctl edit --full 3dmol`):
 
 ```ini
 Environment=ADMIN_PASSWORD=your-password
@@ -182,7 +182,7 @@ node server.js
 | `ADMIN_PASSWORD` | yes | Login password for the `admin` user |
 | `JWT_SECRET` | yes | Secret for signing JWT tokens — use a long random string |
 | `PORT` | no (default 3000) | HTTP port the Node app listens on |
-| `BENCHMARK_DIR` | no (default `/mnt/structures-server/experimental_benchmark`) | Output of `benchmark/build-benchmark.py`. If it is missing, the benchmark viewer and the viewer chooser are hidden |
+| `BENCHMARK_DIR` | no (default `data/experimental_benchmark` in the app directory) | Output of `benchmark/build-benchmark.py`. If it is missing, the benchmark viewer and the viewer chooser are hidden |
 
 > **Never commit credentials.** Set all secrets via environment variables or the systemd service file on the server. The systemd service file itself should not be committed if it contains real values.
 

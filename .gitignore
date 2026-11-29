@@ -3,6 +3,9 @@ node_modules/
 package-lock.json
 yarn.lock
 
+# Local data (INPUT_DATA_DIR, BENCHMARK_DIR) — never committed
+data/
+
 # Environment variables
 .env
 .env.local

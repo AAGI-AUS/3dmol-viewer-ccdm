@@ -16,7 +16,7 @@ The script will:
 - Register a systemd service
 - Start the application on port 80
 
-After setup, configure your credentials in `/etc/systemd/system/3dmol.service`:
+After setup, configure your credentials in the `3dmol` service (`sudo systemctl edit --full 3dmol`):
 
 ```ini
 Environment=ADMIN_PASSWORD=your-password
@@ -54,7 +54,8 @@ npm install --omit=dev
 ### Step 3: Configure Environment
 
 ```bash
-export INPUT_DATA_DIR=/path/to/your/input_data
+export INPUT_DATA_DIR=path/to/your/input_data            # the curated dataset
+export BENCHMARK_DIR=path/to/your/experimental_benchmark  # optional, the Structural Benchmark data
 export ADMIN_PASSWORD=your-secure-password
 export JWT_SECRET=your-long-random-secret-key
 export PORT=3000  # optional, defaults to 3000
@@ -70,15 +71,14 @@ The application will be available at `http://localhost:3000`
 
 ### Step 5: Configure nginx (Optional, for Production)
 
-See `deploy/nginx.conf.template` for a sample nginx configuration. Adapt it to your environment and copy to nginx sites-available.
+`deploy/nginx-3dmol.conf` is a sample site that proxies port 80 to the app on `localhost:3000`. Copy it into nginx's `sites-available` directory, enable it, and reload nginx.
 
 ### Step 6: Set Up as a systemd Service (Linux)
 
-See `deploy/3dmol.service.template` for a sample systemd service file. Customize with your credentials and install:
+`deploy/3dmol.service` is a unit template. Its `@USER@`, `@APP_DIR@`, `@INPUT_DATA_DIR@` and `@BENCHMARK_DIR@` placeholders need to be replaced with your own values (`deploy/setup.sh` does this for you), and its credentials set. Then install it as the `3dmol` service:
 
 ```bash
-sudo cp deploy/3dmol.service.template /etc/systemd/system/3dmol.service
-sudo nano /etc/systemd/system/3dmol.service  # Edit credentials
+sudo systemctl edit --full --force 3dmol   # paste the filled-in template, set the credentials
 sudo systemctl daemon-reload
 sudo systemctl enable 3dmol
 sudo systemctl start 3dmol

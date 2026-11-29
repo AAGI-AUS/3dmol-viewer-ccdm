@@ -8,7 +8,9 @@ const app = express();
 const JWT_SECRET = process.env.JWT_SECRET || 'change-this-in-production-3dmol-2024';
 const PORT = process.env.PORT || 3000;
 
-const INPUT_DATA_DIR = process.env.INPUT_DATA_DIR || '/mnt/structures-server/input_data';
+// Data locations come from the environment (see .env.example and
+// deploy/3dmol.service). The defaults are folders inside the app directory.
+const INPUT_DATA_DIR = process.env.INPUT_DATA_DIR || path.join(__dirname, 'data', 'input_data');
 const METADATA_TSV = process.env.METADATA_TSV || path.join(INPUT_DATA_DIR, 'metadata_curated_positive.tsv');
 
 // ── Users — password set via ADMIN_PASSWORD environment variable ─────────────
@@ -638,7 +640,7 @@ app.get('/api/structure/:method/:id/:model', requireAuth, (req, res) => {
 // Precomputed by benchmark/build-benchmark.py: benchmark.json holds the 21
 // experimental entries and their metrics, and structures/<PDB>/ holds the
 // experimental complex plus every prediction already superposed onto it.
-const BENCHMARK_DIR = process.env.BENCHMARK_DIR || '/mnt/structures-server/experimental_benchmark';
+const BENCHMARK_DIR = process.env.BENCHMARK_DIR || path.join(__dirname, 'data', 'experimental_benchmark');
 const BENCHMARK_FILE = /^(experimental|(complex|effector)_(af3|afm|boltz2|chai|esmfold2)|monomer_(af2|af3|boltz|chai|esmfold2))$/;
 
 app.get('/api/benchmark', requireAuth, (req, res) => {
