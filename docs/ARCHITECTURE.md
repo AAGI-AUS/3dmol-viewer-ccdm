@@ -143,6 +143,10 @@ on disk.
 
 ## Structural benchmark (issue #38)
 
+> The user-facing documentation, metric definitions, input data and rebuild steps are in
+> [`STRUCTURAL_BENCHMARK.md`](STRUCTURAL_BENCHMARK.md). This section covers how it fits
+> into the app.
+
 After sign-in, a chooser offers two viewers when `/api/benchmark` answers:
 
 - the **Curated Effector–Host Interaction Dataset**, which is the PPI viewer above

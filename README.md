@@ -16,6 +16,16 @@ A web-based protein structure viewer for effector–host interaction predictions
 
 > **Rebuilding this app elsewhere?** See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system architecture plus a copy-paste-ready prompt for reconstructing it from scratch with Claude.
 
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, the rules for resolving each method's files, and a rebuild-from-scratch prompt |
+| [`docs/STRUCTURAL_BENCHMARK.md`](docs/STRUCTURAL_BENCHMARK.md) | The Structural Benchmark and Conformational Analysis viewer: how to use it, its metrics, the 21 experimental complexes, how its data is built, its API and known gaps |
+| [`INSTALL.md`](INSTALL.md) | Installation |
+| [`CHANGELOG.md`](CHANGELOG.md) | Changes by release |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
+
 ---
 
 ## Supported Prediction Methods
@@ -236,11 +246,12 @@ Token expires after 8 hours.
 
 ## Structural Benchmark and Conformational Analysis
 
+> **Full documentation:** [`docs/STRUCTURAL_BENCHMARK.md`](docs/STRUCTURAL_BENCHMARK.md)
+
 The second viewer compares predictions with 21 experimentally determined complexes from
 the manuscript benchmark. Its metrics and superpositions are precomputed by
-[`benchmark/build-benchmark.py`](benchmark/README.md), using US-align, its TM-align mode
-and DockQ. Every TM-score is normalised by the experimental structure. The scripts and
-their inputs are described in [`benchmark/README.md`](benchmark/README.md).
+[`benchmark/build-benchmark.py`](benchmark/build-benchmark.py), using US-align, its
+TM-align mode and DockQ. Every TM-score is normalised by the experimental structure.
 
 - **Experimental complex**: the experimental complex in grey, and the selected method's
   prediction superposed on it in colour. A table compares all five methods: whole-complex
