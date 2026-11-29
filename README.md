@@ -76,6 +76,8 @@ AlphaFold3 sanitizes special characters out of job names on submission, and the 
 
 Confirmed characters affected: Greek letters (`α`, `ε`), parentheses, semicolons, and extra whitespace around abbreviations — all silently dropped or collapsed by AF3's sanitizer but preserved by the other four pipelines.
 
+Watch out for invisible characters. The `Pst15882_Puccinia_striiformis f._sp. tritici…` directories use **non-breaking spaces (U+00A0)**, not ordinary spaces. They look the same in a terminal, but they don't match a typed alias, and until #35 all four methods showed "no model" for that pair. Write alias targets byte-for-byte as they are on disk, and use ` `-style escapes in `server.js` for anything outside ASCII that isn't visible. To check a name, run `ls <dir> | grep <pair> | od -c`; a non-breaking space shows up as `302 240`.
+
 Fix: a static `ID_ALIASES` map in `server.js` (TSV identifier → actual on-disk name), applied only to the `afm`, `boltz2`, `chai`, and `esmfold2` resolvers — never to `af3`, whose directory names already match the TSV identifier for every pair. The map is explicit and static rather than fuzzy-matched at runtime, so a future naming collision can't silently mismatch two different pairs.
 
 ### 2. AFM: only the official `ranked_*.pdb` files are served, with no fallback
