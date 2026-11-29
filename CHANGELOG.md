@@ -22,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     predicted complex, an overview of all complexes, and a CSV export of every metric
   - `benchmark/build-benchmark.py` precomputes the metrics and superpositions;
     `GET /api/benchmark` and `/api/benchmark/structure/:pdb/:file` serve them
-  - Documented in `docs/STRUCTURAL_BENCHMARK.md`, linked from the README's new
-    Documentation section
+  - Documented in `docs/STRUCTURAL_BENCHMARK_VIEWER.md`, and the existing viewer in the new
+    `docs/CURATED_DATASET_VIEWER.md`. Both are referenced from `docs/ARCHITECTURE.md` and
+    the README's new Documentation section
 
 ### Fixed
 - `Pst15882_Puccinia_striiformisf._sp.tritici_TaMYB50_Triticum_aestivum` now shows its

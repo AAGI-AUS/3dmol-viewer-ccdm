@@ -9,5 +9,5 @@ viewer (issue #38):
 | `experimental_metadata.tsv` | Experimental details for each PDB entry: method, resolution, release date (ISO), effector and host constructs |
 
 The full documentation is in
-[`docs/STRUCTURAL_BENCHMARK.md`](../docs/STRUCTURAL_BENCHMARK.md). It covers the inputs on
+[`docs/STRUCTURAL_BENCHMARK_VIEWER.md`](../docs/STRUCTURAL_BENCHMARK_VIEWER.md). It covers the inputs on
 Acacia, the metrics, how to rebuild, the API and the known gaps.

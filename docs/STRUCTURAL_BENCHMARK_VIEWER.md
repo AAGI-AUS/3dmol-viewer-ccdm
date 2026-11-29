@@ -1,6 +1,11 @@
 # Structural Benchmark and Conformational Analysis
 
-The second viewer in the app (issue #38). It compares the five methods' predicted complexes
+The second of the app's two viewers (issue #38). The first, **Curated Effector–Host
+Interaction Dataset**, is documented in
+[`CURATED_DATASET_VIEWER.md`](CURATED_DATASET_VIEWER.md), and how both fit into the app is
+described in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+This viewer compares the five methods' predicted complexes
 with **21 experimentally determined effector–host complexes** from the manuscript benchmark,
 and looks at whether effectors fold differently when predicted with their host.
 

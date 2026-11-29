@@ -20,8 +20,9 @@ A web-based protein structure viewer for effector–host interaction predictions
 
 | Document | What it covers |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, the rules for resolving each method's files, and a rebuild-from-scratch prompt |
-| [`docs/STRUCTURAL_BENCHMARK.md`](docs/STRUCTURAL_BENCHMARK.md) | The Structural Benchmark and Conformational Analysis viewer: how to use it, its metrics, the 21 experimental complexes, how its data is built, its API and known gaps |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, the rules for resolving each method's files, and a rebuild-from-scratch prompt. Links each viewer's description file |
+| [`docs/CURATED_DATASET_VIEWER.md`](docs/CURATED_DATASET_VIEWER.md) | The Curated Effector–Host Interaction Dataset viewer: the dataset, how to use the viewer, its prediction scores, which structure is shown for each method, exports, API and gaps |
+| [`docs/STRUCTURAL_BENCHMARK_VIEWER.md`](docs/STRUCTURAL_BENCHMARK_VIEWER.md) | The Structural Benchmark and Conformational Analysis viewer: how to use it, its metrics, the 21 experimental complexes, how its data is built, its API and known gaps |
 | [`INSTALL.md`](INSTALL.md) | Installation |
 | [`CHANGELOG.md`](CHANGELOG.md) | Changes by release |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
@@ -33,7 +34,7 @@ A web-based protein structure viewer for effector–host interaction predictions
 | Key | Label | Models served | Notes |
 |---|---|---|---|
 | `af3` | AlphaFold3 | 1 (top-level `PairName_model.cif`) | the top-ranked of five samples; sample numbers are not a ranking |
-| `afm` | AlphaFold-Multimer | up to 5 (`ranked_0.pdb` … `ranked_4.pdb`) | only the official `ranked_*` files are served — see rule below |
+| `afm` | AlphaFold-Multimer | 1 (`ranked_0.pdb`) | the best-ranked model only (#21); never an unrelaxed fallback — see rule below |
 | `boltz2` | Boltz-2 | 1 (`model_0`) | this pipeline only emits a single model per pair |
 | `chai` | Chai-1 | 1 (`pred.model_idx_<n>.cif`) | the model with the highest `aggregate_score` in `scores.model_idx_<n>.npz`; idx numbers are not a ranking |
 | `esmfold2` | ESMFold2 | 1 (`_structure.cif`) | single-model method |
@@ -246,7 +247,7 @@ Token expires after 8 hours.
 
 ## Structural Benchmark and Conformational Analysis
 
-> **Full documentation:** [`docs/STRUCTURAL_BENCHMARK.md`](docs/STRUCTURAL_BENCHMARK.md)
+> **Full documentation:** [`docs/STRUCTURAL_BENCHMARK_VIEWER.md`](docs/STRUCTURAL_BENCHMARK_VIEWER.md)
 
 The second viewer compares predictions with 21 experimentally determined complexes from
 the manuscript benchmark. Its metrics and superpositions are precomputed by

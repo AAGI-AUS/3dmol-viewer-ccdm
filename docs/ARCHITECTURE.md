@@ -16,6 +16,20 @@ files — it resolves and streams them live from a shared input-data directory
 on every request. The frontend is a single static HTML file using
 [3Dmol.js](https://3dmol.org) for rendering.
 
+## Viewers
+
+After sign-in the app offers two viewers. Each has its own description file:
+
+| Viewer | Description file | Code |
+|---|---|---|
+| **Curated Effector–Host Interaction Dataset** (the PPI viewer): the 147 curated interactions and their predicted complexes from five methods, with scores and interfaces | [`CURATED_DATASET_VIEWER.md`](CURATED_DATASET_VIEWER.md) | inline in `public/index.html`; `/api/metadata`, `/api/methods`, `/api/structure` in `server.js` |
+| **Structural Benchmark and Conformational Analysis**: 21 experimental complexes, each method's prediction scored against them, and induced folding of the effector | [`STRUCTURAL_BENCHMARK_VIEWER.md`](STRUCTURAL_BENCHMARK_VIEWER.md) | `public/js/benchmark.js`; `/api/benchmark` in `server.js`; data from `benchmark/build-benchmark.py` |
+
+The description files cover how to use each viewer, what its scores mean, where its data
+comes from and its known gaps. This file covers how the app is built. See
+[Structural benchmark](#structural-benchmark-issue-38) below for how the second viewer
+plugs in.
+
 ## System diagram
 
 ```
@@ -78,6 +92,8 @@ Plain Express app, no database. Key pieces:
   superposition (see [Structural benchmark](#structural-benchmark-issue-38)).
 
 ## Frontend (`public/index.html`)
+
+> User-facing description of this viewer: [`CURATED_DATASET_VIEWER.md`](CURATED_DATASET_VIEWER.md).
 
 Single static file: inline CSS (dark theme), inline vanilla JS, 3Dmol.js
 from CDN. No build step. Login screen → sidebar (species/effector
@@ -144,7 +160,7 @@ on disk.
 ## Structural benchmark (issue #38)
 
 > The user-facing documentation, metric definitions, input data and rebuild steps are in
-> [`STRUCTURAL_BENCHMARK.md`](STRUCTURAL_BENCHMARK.md). This section covers how it fits
+> [`STRUCTURAL_BENCHMARK_VIEWER.md`](STRUCTURAL_BENCHMARK_VIEWER.md). This section covers how it fits
 > into the app.
 
 After sign-in, a chooser offers two viewers when `/api/benchmark` answers:
