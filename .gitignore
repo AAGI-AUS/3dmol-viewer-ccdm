@@ -45,3 +45,7 @@ coverage/
 # System files
 *.pid
 *.seed
+
+# Python bytecode
+__pycache__/
+*.pyc
