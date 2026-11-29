@@ -901,16 +901,17 @@
   <div class="chooser-cards">
     <button class="chooser-card" onclick="openPpiViewer()">
       <div class="ic">🧬</div>
-      <h2>PPI viewer</h2>
-      <p>Browse the curated effector–host interactions and their predicted complexes from
-         AlphaFold 3, AlphaFold-Multimer, Boltz-2, Chai-1 and ESMFold2, with scores and interface residues.</p>
+      <h2>Curated Effector–Host Interaction Dataset</h2>
+      <p>Explore curated effector–host interactions and their predicted complexes generated using
+         AlphaFold3, AlphaFold-Multimer, Boltz2, Chai-1 and ESMFold2, including confidence scores and
+         predicted interface residues.</p>
     </button>
     <button class="chooser-card" onclick="openBenchViewer()">
       <div class="ic">🧪</div>
-      <h2>Comparison to experimental complexes</h2>
-      <p>The manuscript benchmark: pick one of the experimentally determined complexes and compare
-         each method's prediction with it (TM-score, DockQ), plus induced folding of the effector
-         (AF2 monomer vs AlphaFold-Multimer).</p>
+      <h2>Structural Benchmark and Conformational Analysis</h2>
+      <p>Compare predicted complexes against experimentally determined structures using TM-score and
+         DockQ, and explore potential interaction-dependent folding through comparisons of AlphaFold2
+         monomer and AlphaFold-Multimer complex predictions.</p>
     </button>
   </div>
   <button class="logout-btn chooser-logout" onclick="logout()">Logout</button>
@@ -923,7 +924,7 @@
       <h2>🧬 PPI Viewer</h2>
       <div class="sidebar-header-actions">
         <button class="switch-btn" id="switch-to-bench" onclick="openBenchViewer()" hidden
-                title="Comparison to experimental complexes">⇄ Experimental</button>
+                title="Structural Benchmark and Conformational Analysis">⇄ Benchmark</button>
         <button class="help-btn" onclick="openTerms()" title="AlphaFold 3 terms of use">§</button>
         <button class="help-btn" onclick="openHelp()" title="Help &amp; feedback">?</button>
         <button class="logout-btn" onclick="logout()">Logout</button>
@@ -1197,9 +1198,9 @@
 <div id="bench-app">
   <div class="sidebar">
     <div class="sidebar-header">
-      <h2>🧪 Experimental comparison</h2>
+      <h2>🧪 Structural Benchmark</h2>
       <div class="sidebar-header-actions">
-        <button class="switch-btn" onclick="openPpiViewer()" title="Back to the PPI viewer">⇄ PPI viewer</button>
+        <button class="switch-btn" onclick="openPpiViewer()" title="Curated Effector–Host Interaction Dataset">⇄ Dataset</button>
         <button class="logout-btn" onclick="logout()">Logout</button>
       </div>
     </div>
@@ -1273,7 +1274,7 @@
   <div class="score-card">
     <div class="score-head">
       <div>
-        <h3>Comparison to experimental complexes</h3>
+        <h3>Structural Benchmark and Conformational Analysis</h3>
         <div class="sub">Each method's prediction scored against the experimental structure. Best per row in bold.</div>
       </div>
       <div class="score-head-actions">
