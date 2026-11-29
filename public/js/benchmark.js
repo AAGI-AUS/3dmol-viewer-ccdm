@@ -27,6 +27,17 @@ const BENCH = (() => {
   // Effector mode layers: experimental effector + any subset of these.
   let layers = { af2: true, afm: true };
   const fileCache = new Map();
+  // Models currently in the viewer: [{ file, name, model }]. Labels and the
+  // interface refer to models by file name, so they survive a restyle.
+  let drawn = [];
+  // Interface (complex mode): computed in the browser from the atoms 3Dmol
+  // already holds, with the same rule as the PPI viewer's server: a residue
+  // is at the interface if any of its atoms is within the cutoff of any atom
+  // of the partner chain.
+  let ifaceOn = false, ifaceCutoff = 10;
+  let ifaceByFile = {};      // file -> { A: [resi], B: [resi] }
+  // Clicked residues: "file|chain|resi" -> { label, file, chain, resi, resn }
+  let picks = {};
 
   const $ = id => document.getElementById(id);
   const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
@@ -77,6 +88,7 @@ const BENCH = (() => {
 
   function reset() {
     data = null; entry = null; method = null; started = false; fileCache.clear();
+    picks = {}; drawn = []; ifaceOn = false; ifaceByFile = {};
     if (viewer) { viewer.clear(); viewer = null; $('bench-viewer').innerHTML = ''; }
     $('bench-entry-list').innerHTML = '';
     $('bench-detail').style.display = 'none';
@@ -138,6 +150,7 @@ const BENCH = (() => {
   async function select(pdb) {
     entry = data.entries.find(e => e.pdb === pdb);
     if (!entry) return;
+    clearPicks(false);
     if (!method || !entry.complexes[method]) {
       // Default to the method with the best DockQ for this complex.
       method = Object.entries(entry.complexes).filter(([, c]) => c)
@@ -149,10 +162,10 @@ const BENCH = (() => {
   }
 
   // ── Sidebar detail ────────────────────────────────────────────────────────
-  function setMode(m) { mode = m; renderDetail(); draw(); }
+  function setMode(m) { mode = m; clearPicks(false); renderDetail(); draw(); }
   function setMethod(m) { method = m; renderDetail(); draw(); }
-  function toggleLayer(k) { layers[k] = !layers[k]; renderDetail(); draw(); }
-  function setFlag(k, v) { if (k === 'exp') showExp = v; if (k === 'pred') showPred = v; if (k === 'plddt') plddt = v; draw(); }
+  function toggleLayer(k) { layers[k] = !layers[k]; renderDetail(); draw(true); }
+  function setFlag(k, v) { if (k === 'exp') showExp = v; if (k === 'pred') showPred = v; if (k === 'plddt') plddt = v; draw(true); }
 
   function renderDetail() {
     if (!entry) return;
@@ -266,7 +279,7 @@ const BENCH = (() => {
     return b > 90 ? '#0053D6' : b > 70 ? '#65CBF3' : b > 50 ? '#FFDB13' : '#FF7D45';
   }
 
-  async function draw() {
+  async function draw(keepView = false) {
     if (!entry || !viewer) return;
     const e = entry;
     $('bench-spinner').classList.add('active');
@@ -304,20 +317,198 @@ const BENCH = (() => {
         }
       }
       const texts = await Promise.all(jobs.map(([f]) => fetchStructure(e.pdb, f)));
+      const view = keepView ? viewer.getView() : null;
       viewer.clear();
-      jobs.forEach(([, style, leg], idx) => {
+      drawn = [];
+      jobs.forEach(([file, style, leg], idx) => {
         if (!texts[idx]) return;
         const m = viewer.addModel(texts[idx], 'pdb');
         style(m); leg();
+        drawn.push({ file, name: modelName(file), model: m });
       });
+      // Labels on models that are no longer drawn go; the rest are re-added.
+      for (const k of Object.keys(picks)) if (!drawn.some(d => d.file === picks[k].file)) delete picks[k];
+      if (mode === 'complex' && ifaceOn) computeInterfaces();
+      applyInterfaceOverlay(legend);
+      for (const pk of Object.values(picks)) pk.label = addPickLabel(pk);
+      viewer.setClickable({}, true, onAtomClick);
       $('bench-placeholder').style.display = jobs.length ? 'none' : '';
-      viewer.zoomTo(); viewer.render();
+      if (view) viewer.setView(view); else viewer.zoomTo();
+      viewer.render();
+      renderInterfaceStatus();
+      renderPicks();
       $('bench-legend').innerHTML = legend.map(([c, t]) =>
         `<div class="chain-legend-row"><span class="chain-legend-swatch" style="background:${c}"></span>${esc(t)}</div>`).join('');
       $('bench-legend').classList.toggle('visible', legend.length > 0);
     } finally {
       $('bench-spinner').classList.remove('active');
     }
+  }
+
+  // ── Models, interface and residue selection ──────────────────────────────
+  function modelName(file) {
+    if (file === 'experimental') return 'Experimental';
+    const [kind, tool] = file.split('_');
+    if (kind === 'complex') return METHOD_LABEL[tool];
+    if (kind === 'effector') return `${METHOD_LABEL[tool]} effector`;
+    return `${MONO_LABEL[tool]} monomer`;
+  }
+  const ROLE = { A: 'Effector', B: 'Host' };
+
+  function interfaceOf(model, cutoff) {
+    const atoms = model.selectedAtoms({}).filter(a => !a.hetflag && a.elem !== 'H');
+    const c2 = cutoff * cutoff, grid = new Map();
+    const cellOf = v => Math.floor(v / cutoff);
+    const key = (x, y, z) => `${x},${y},${z}`;
+    for (const a of atoms) {
+      if (a.chain !== 'B') continue;
+      const k = key(cellOf(a.x), cellOf(a.y), cellOf(a.z));
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(a);
+    }
+    const hitA = new Set(), hitB = new Set();
+    for (const a of atoms) {
+      if (a.chain !== 'A') continue;
+      const cx = cellOf(a.x), cy = cellOf(a.y), cz = cellOf(a.z);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const bucket = grid.get(key(cx + dx, cy + dy, cz + dz));
+        if (!bucket) continue;
+        for (const b of bucket) {
+          if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 <= c2) { hitA.add(a.resi); hitB.add(b.resi); }
+        }
+      }
+    }
+    return { A: [...hitA].sort((x, y) => x - y), B: [...hitB].sort((x, y) => x - y) };
+  }
+
+  function computeInterfaces() {
+    ifaceByFile = {};
+    for (const d of drawn) {
+      if (d.file === 'experimental' || d.file.startsWith('complex_')) ifaceByFile[d.file] = interfaceOf(d.model, ifaceCutoff);
+    }
+  }
+
+  // Interface residues as cartoon plus sticks in the chain's interface shade,
+  // as in the PPI viewer. The experimental complex uses the far end of its
+  // grey scale so it stays neutral.
+  function applyInterfaceOverlay(legend) {
+    if (mode !== 'complex' || !ifaceOn) return;
+    const pal = PALETTES[themeMode];
+    const expIface = themeMode === 'dark' ? { A: '#FFFFFF', B: '#E2E6EA' } : { A: '#1E2226', B: '#0E1013' };
+    for (const d of drawn) {
+      const res = ifaceByFile[d.file];
+      if (!res) continue;
+      for (const ch of ['A', 'B']) {
+        if (!res[ch].length) continue;
+        const sel = { chain: ch, resi: res[ch] };
+        const col = d.file === 'experimental' ? expIface[ch] : pal[`color-${ch}-iface`];
+        if (plddt && d.file !== 'experimental') {
+          d.model.setStyle(sel, { stick: { colorfunc: plddtColor, radius: 0.18 } }, true);
+        } else {
+          d.model.setStyle(sel, { cartoon: { color: col } }, true);
+          d.model.setStyle(sel, { stick: { color: col, radius: 0.18 } }, true);
+        }
+      }
+    }
+    if (legend && !plddt) {
+      if (drawn.some(d => d.file.startsWith('complex_'))) legend.push([pal['color-A-iface'], 'Interface (prediction)']);
+      if (drawn.some(d => d.file === 'experimental')) legend.push([expIface.A, 'Interface (experimental)']);
+    }
+  }
+
+  function setInterface(on) {
+    ifaceCutoff = Math.min(Math.max(parseFloat($('bench-cutoff').value) || 10, 1), 30);
+    ifaceOn = on;
+    if (!on) ifaceByFile = {};
+    draw(true);
+  }
+
+  function renderInterfaceStatus() {
+    const el = $('bench-iface-status');
+    if (!el) return;
+    if (mode !== 'complex' || !ifaceOn) { el.textContent = ''; return; }
+    const lines = [`Cutoff: ${ifaceCutoff} Å`];
+    for (const d of drawn) {
+      const r = ifaceByFile[d.file];
+      if (!r) continue;
+      lines.push(`${d.name}: effector ${r.A.length}, host ${r.B.length} residues`);
+      if (r.A.length) lines.push(`  Effector: ${r.A.join(', ')}`);
+      if (r.B.length) lines.push(`  Host: ${r.B.join(', ')}`);
+    }
+    if (lines.length === 1) lines.push('Show a complex to compute its interface.');
+    el.textContent = lines.join('\n');
+  }
+
+  function pickColor(pk) {
+    const pal = PALETTES[themeMode];
+    if (pk.file === 'experimental') return EXP_GREY[themeMode][pk.chain] || '#999';
+    if (pk.file.startsWith('complex_')) return pal[`color-${pk.chain}-base`];
+    return layerColor(pk.file.startsWith('effector_') ? 'afm' : pk.file.split('_')[1]);
+  }
+
+  function addPickLabel(pk) {
+    const d = drawn.find(x => x.file === pk.file);
+    if (!d) return null;
+    const a = d.model.selectedAtoms({ chain: pk.chain, resi: pk.resi, atom: 'CA' })[0]
+           || d.model.selectedAtoms({ chain: pk.chain, resi: pk.resi })[0];
+    if (!a) return null;
+    const col = pickColor(pk);
+    return viewer.addLabel(`${pk.resn} ${pk.resi} · ${ROLE[pk.chain] || pk.chain} · ${d.name}`, {
+      position: { x: a.x, y: a.y, z: a.z }, backgroundColor: 'black', backgroundOpacity: 0.75,
+      fontColor: col, fontSize: 12, padding: 4, borderThickness: 1, borderColor: col, inFront: true, showBackground: true,
+    });
+  }
+
+  // 3Dmol gives the clicked atom its model's index in `atom.model`.
+  function onAtomClick(atom) {
+    const d = drawn.find(x => x.model.getID() === atom.model);
+    if (!d) return;
+    const k = `${d.file}|${atom.chain}|${atom.resi}`;
+    if (picks[k]) {
+      if (picks[k].label) viewer.removeLabel(picks[k].label);
+      delete picks[k];
+    } else {
+      const pk = { file: d.file, chain: atom.chain, resi: atom.resi, resn: atom.resn };
+      pk.label = addPickLabel(pk);
+      picks[k] = pk;
+    }
+    viewer.render();
+    renderPicks();
+  }
+
+  function removePick(k) {
+    if (!picks[k]) return;
+    if (picks[k].label) viewer.removeLabel(picks[k].label);
+    delete picks[k];
+    viewer.render(); renderPicks();
+  }
+
+  function clearPicks(render = true) {
+    for (const pk of Object.values(picks)) if (pk.label && viewer) viewer.removeLabel(pk.label);
+    picks = {};
+    if (render && viewer) viewer.render();
+    renderPicks();
+  }
+
+  function renderPicks() {
+    const panel = $('bench-selection-panel'), list = $('bench-selection-list');
+    const keys = Object.keys(picks);
+    panel.style.display = keys.length ? 'flex' : 'none';
+    if (!keys.length) { list.innerHTML = ''; return; }
+    const groups = {};
+    for (const k of keys) {
+      const pk = picks[k], d = drawn.find(x => x.file === pk.file);
+      const g = `${pk.file}|${pk.chain}`;
+      if (!groups[g]) groups[g] = { name: `${d ? d.name : pk.file} · ${ROLE[pk.chain] || pk.chain}`, col: pickColor(pk), items: [] };
+      groups[g].items.push([k, pk]);
+    }
+    list.innerHTML = Object.values(groups).map(g => {
+      g.items.sort((a, b) => a[1].resi - b[1].resi);
+      return `<div style="margin-bottom:10px">
+        <div class="bench-pick-head" style="color:${g.col}">${esc(g.name)} · ${g.items.length}</div>
+        ${g.items.map(([k, pk]) => `<div class="bench-pick" onclick="BENCH.removePick('${esc(k)}')" title="Click to remove label">
+          <span><b>${pk.resi}</b> ${esc(pk.resn)}</span><span class="x">✕</span></div>`).join('')}</div>`;
+    }).join('');
   }
 
   // ── Theme ────────────────────────────────────────────────────────────────
@@ -414,6 +605,7 @@ const BENCH = (() => {
 
   return {
     available, open, close, reset, select, setMode, setMethod, toggleLayer, setFlag, onTheme,
+    setInterface, removePick, clearPicks,
     renderList, openOverview, closeOverview, setOverviewMetric, downloadCsv,
     resize: () => { if (viewer) { viewer.resize(); viewer.render(); } },
     zoomReset: () => { if (viewer) { viewer.zoomTo(); viewer.render(); } },
