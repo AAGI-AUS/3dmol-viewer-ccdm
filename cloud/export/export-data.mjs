@@ -17,8 +17,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-const INPUT_DATA_DIR = process.argv[2] || process.env.INPUT_DATA_DIR || '/mnt/structures-server/input_data';
-const OUT_DIR = process.argv[3] || process.env.OUT_DIR || '/mnt/3dmol/cloud_export';
+// Defaults are folders inside the app directory, as in server.js.
+const APP_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const INPUT_DATA_DIR = process.argv[2] || process.env.INPUT_DATA_DIR || path.join(APP_DIR, 'data', 'input_data');
+const OUT_DIR = process.argv[3] || process.env.OUT_DIR || path.join(APP_DIR, 'data', 'cloud_export');
 const METADATA_TSV = process.env.METADATA_TSV || path.join(INPUT_DATA_DIR, 'metadata_curated_positive.tsv');
 
 // ── Metadata (kept in step with server.js) ────────────────────────────────────

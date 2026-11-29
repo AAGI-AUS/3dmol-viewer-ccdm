@@ -42,13 +42,14 @@ Browser ──► Cloudflare Worker "ppi-viewer"
 
 ## Updating the data after new predictions
 
-On the VM, with the credentials in the environment:
+On the machine that holds the data, with the credentials in the environment.
+`INPUT_DATA_DIR` is the curated dataset and `EXPORT_DIR` is any working folder for the
+export:
 
 ```bash
-cd /mnt/3dmol/cloud_export
-node export-data.mjs /mnt/structures-server/input_data /mnt/3dmol/cloud_export
-node upload-r2.mjs /mnt/3dmol/cloud_export
-node load-supabase.mjs /mnt/3dmol/cloud_export
+node cloud/export/export-data.mjs "$INPUT_DATA_DIR" "$EXPORT_DIR"
+node cloud/scripts/upload-r2.mjs "$EXPORT_DIR"
+node cloud/scripts/load-supabase.mjs "$EXPORT_DIR"
 ```
 
 The Worker caches metadata for five minutes, so changes show up within that.
