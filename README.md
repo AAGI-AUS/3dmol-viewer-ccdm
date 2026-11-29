@@ -12,6 +12,7 @@ A web-based protein structure viewer for effector–host interaction predictions
 - **Live colour pickers** — independently set structure and interface colours for Chain A and Chain B
 - **Display styles** — Cartoon, Stick, Surface
 - **JWT authentication** — login-protected; designed for easy migration to a remote user database
+- **Structural Benchmark and Conformational Analysis** — a second viewer, chosen after sign-in: 21 experimental complexes, each method's prediction superposed and scored against them (TM-score, DockQ), and induced folding of the effector (AF2 monomer vs AlphaFold-Multimer). See [Structural Benchmark](#structural-benchmark-and-conformational-analysis)
 
 > **Rebuilding this app elsewhere?** See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system architecture plus a copy-paste-ready prompt for reconstructing it from scratch with Claude.
 
@@ -170,6 +171,7 @@ node server.js
 | `ADMIN_PASSWORD` | yes | Login password for the `admin` user |
 | `JWT_SECRET` | yes | Secret for signing JWT tokens — use a long random string |
 | `PORT` | no (default 3000) | HTTP port the Node app listens on |
+| `BENCHMARK_DIR` | no (default `/mnt/structures-server/experimental_benchmark`) | Output of `benchmark/build-benchmark.py`. If it is missing, the benchmark viewer and the viewer chooser are hidden |
 
 > **Never commit credentials.** Set all secrets via environment variables or the systemd service file on the server. The systemd service file itself should not be committed if it contains real values.
 
@@ -222,6 +224,38 @@ Token expires after 8 hours.
 | GET | `/api/structure/:method/:id/:model/interface` | `?cutoff=10` | `{ cutoff, interface: { A: [...resi], B: [...resi] } }` |
 
 **Interface cutoff** — distance in Ångströms between any atom pair across chains. Min 1 Å, max 30 Å, default 10 Å.
+
+### Structural benchmark
+
+| Method | Endpoint | Returns |
+|--------|----------|---------|
+| GET | `/api/benchmark` | `benchmark.json`: entries with experimental details, per-method complex metrics, monomer metrics and induced folding (404 if `BENCHMARK_DIR` has no data) |
+| GET | `/api/benchmark/structure/:pdb/:file` | PDB file, already superposed on the experimental complex. `:file` is one of `experimental`, `complex_<method>`, `effector_<method>` or `monomer_<af2\|af3\|boltz\|chai\|esmfold2>` |
+
+---
+
+## Structural Benchmark and Conformational Analysis
+
+The second viewer compares predictions with 21 experimentally determined complexes from
+the manuscript benchmark. Its metrics and superpositions are precomputed by
+[`benchmark/build-benchmark.py`](benchmark/README.md), using US-align, its TM-align mode
+and DockQ. Every TM-score is normalised by the experimental structure. The scripts and
+their inputs are described in [`benchmark/README.md`](benchmark/README.md).
+
+- **Experimental complex**: the experimental complex in grey, and the selected method's
+  prediction superposed on it in colour. A table compares all five methods: whole-complex
+  TM-score, DockQ, Fnat, iRMSD, LRMSD, and the TM-score of each chain.
+- **Effector · induced folding**: the experimental effector with the AF2 monomer and the
+  AlphaFold-Multimer effector chain superposed on it. ΔTM is the TM-score of the complex
+  effector minus that of the monomer, so a positive value means the effector gets closer
+  to its bound form when predicted with its host. The other tools' monomers can be added.
+- **Residues and interface**: click a residue to label it. **Highlight Interface**
+  computes the interface in the browser on both complexes shown, using the PPI viewer's
+  rule (any atom within the cutoff of the partner chain).
+- **Overview** of all complexes × methods, with a CSV export.
+
+The experimental structures keep their deposited residue numbering, while predictions are
+numbered along the full-length sequence, so residue numbers differ between the two.
 
 ---
 

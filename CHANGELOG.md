@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A second viewer, **Structural Benchmark and Conformational Analysis**. After sign-in a
+  chooser offers it alongside the **Curated Effector–Host Interaction Dataset** viewer,
+  and a button in each sidebar switches between them (#38)
+  - 21 experimental complexes (17 interaction pairs), each with experimental details
+    (method, resolution, release date, constructs) and links to the RCSB PDB and UniProt
+  - **Experimental complex** mode: any method's prediction superposed on the experimental
+    complex, scored with US-align (TM-score), TM-align (per chain) and DockQ
+  - **Effector · induced folding** mode: the AF2 monomer and the AlphaFold-Multimer
+    effector chain superposed on the experimental effector, with ΔTM, plus the other
+    tools' monomers
+  - Residue labels by click, interface highlighting on both the experimental and the
+    predicted complex, an overview of all complexes, and a CSV export of every metric
+  - `benchmark/build-benchmark.py` precomputes the metrics and superpositions;
+    `GET /api/benchmark` and `/api/benchmark/structure/:pdb/:file` serve them
+
 ### Fixed
 - `Pst15882_Puccinia_striiformisf._sp.tritici_TaMYB50_Triticum_aestivum` now shows its
   AlphaFold-Multimer, Boltz-2, Chai-1 and ESMFold2 models. The directories on disk use

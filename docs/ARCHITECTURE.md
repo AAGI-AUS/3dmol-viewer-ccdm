@@ -70,6 +70,13 @@ Plain Express app, no database. Key pieces:
   library) to avoid pulling in a heavy dependency for two small geometric
   queries.
 
+- **Structural benchmark** (issue #38): `GET /api/benchmark` serves
+  `BENCHMARK_DIR/benchmark.json`, and `GET /api/benchmark/structure/:pdb/:file`
+  serves `BENCHMARK_DIR/structures/<PDB>/<file>.pdb`. Both values are checked
+  against an allow-list before they become a path. Nothing is computed per
+  request: `benchmark/build-benchmark.py` precomputes every metric and
+  superposition (see [Structural benchmark](#structural-benchmark-issue-38)).
+
 ## Frontend (`public/index.html`)
 
 Single static file: inline CSS (dark theme), inline vanilla JS, 3Dmol.js
@@ -133,6 +140,44 @@ Chai and ESMFold2 all reported no model for it (#35). The fix was
 alias, check every method's resolver against the live data: for each TSV
 identifier, `GET /api/methods/:id` should report a model wherever one exists
 on disk.
+
+## Structural benchmark (issue #38)
+
+After sign-in, a chooser offers two viewers when `/api/benchmark` answers:
+
+- the **Curated Effector–Host Interaction Dataset**, which is the PPI viewer above
+- the **Structural Benchmark and Conformational Analysis**
+
+A switch button in each sidebar swaps between them, and the last one used is
+remembered for the session. The second viewer lives in `public/js/benchmark.js` as one
+`BENCH` object. It is loaded before the main inline script, so a reload with a stored
+token can restore it. It reuses the page's `apiGet`, token, theme state, palettes and
+`heatColor`. It takes its API prefix from `API_BASE`, which is defined inline in
+`index.html`, because the beta proxy rewrites `/api/` only in HTML responses.
+
+**Data** (`benchmark/build-benchmark.py`, run on the VM):
+
+- **Experimental side:** each experimental complex (chain A = effector, B = host) from
+  the manuscript pipeline.
+- **Predicted complexes:** each method's prediction, taking the same model the PPI viewer
+  serves. Its first two chains are relabelled A and B. It is scored with US-align
+  `-mm 1 -ter 1` and per-chain TM-align mode (normalised by the experimental structure)
+  and with DockQ v2, then written out already superposed.
+- **Effector monomers:** each tool's monomer, superposed on the experimental effector.
+- **Induced folding:** the TM-score of the AF2 monomer and of the AFM effector chain, both
+  against the experimental effector, plus ΔTM.
+- **Details:** experimental metadata (`benchmark/experimental_metadata.tsv`) and species
+  from the curated TSV are merged in.
+
+**Viewer.** Both modes draw the experimental structure in fixed greys, so the coloured
+chains on screen are always the prediction.
+
+- **Interface:** computed in the browser from the atoms 3Dmol holds, with a spatial grid.
+  It uses the same rule as `findInterfaceResidues` in `server.js`, and the output was
+  checked to be identical on 7XVG and 7NLJ at 5 and 10 Å. This keeps it off the server,
+  which matters for the Worker's CPU limit.
+- **Clicked residues:** keyed by model file, chain and residue number, so the labels
+  survive a restyle.
 
 ## Deployment
 
