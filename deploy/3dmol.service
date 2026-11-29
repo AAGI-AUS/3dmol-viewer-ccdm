@@ -1,15 +1,17 @@
+# systemd unit template. deploy/setup.sh fills in the @...@ placeholders.
 [Unit]
 Description=3Dmol Protein Structure Viewer
 After=network.target
 
 [Service]
 Type=simple
-User=ubuntu
-WorkingDirectory=/opt/3dmol-app
-ExecStart=/usr/bin/node server.js
+User=@USER@
+WorkingDirectory=@APP_DIR@
+ExecStart=node server.js
 Restart=on-failure
 Environment=PORT=3000
-Environment=AFM_DIR=/mnt/3dmol/test_data/AFM
+Environment=INPUT_DATA_DIR=@INPUT_DATA_DIR@
+Environment=BENCHMARK_DIR=@BENCHMARK_DIR@
 # Required — set your own values, never commit these:
 Environment=ADMIN_PASSWORD=change-me
 Environment=JWT_SECRET=change-me
