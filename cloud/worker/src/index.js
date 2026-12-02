@@ -17,13 +17,6 @@ import { parseAtoms, sequenceByChain, findInterfaceResidues } from '../../../pub
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-// DEMO_ONLY = "true" (wrangler.jsonc vars) turns the site into a public
-// showcase: every request is read as the anon role, so row-level security
-// hands back only the demo interactions, whether or not the visitor is signed
-// in. The page then skips the login and the Structural Benchmark is off. The
-// full data stays in R2 and Supabase; unset the variable to bring it back.
-const demoOnly = env => String(env.DEMO_ONLY || '').toLowerCase() === 'true';
-
 // ── Responses ────────────────────────────────────────────────────────────────
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status,
@@ -227,7 +220,6 @@ async function handleApi(request, env, url) {
     const counts = await entryCounts(env);
     return json({
       demo: counts.demo > 0 ? { count: counts.demo, total: counts.total } : null,
-      demoOnly: demoOnly(env) && counts.demo > 0,
       auth: 'supabase',
       supabaseUrl: env.SUPABASE_URL,
       supabaseAnonKey: env.SUPABASE_ANON_KEY,
@@ -248,10 +240,7 @@ async function handleApi(request, env, url) {
   // silently shrink to the demo.
   const auth = request.headers.get('Authorization');
   let token, audience;
-  if (demoOnly(env)) {
-    token = env.SUPABASE_ANON_KEY;
-    audience = 'demo';
-  } else if (auth === null) {
+  if (auth === null) {
     token = env.SUPABASE_ANON_KEY;
     audience = 'demo';
   } else {

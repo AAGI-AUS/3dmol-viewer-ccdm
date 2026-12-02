@@ -1065,7 +1065,7 @@
       <b>Demo</b> — showing <b id="demo-count">0</b> of <b id="demo-total">0</b> curated
       effector–host interactions, each predicted with five structure prediction methods.
       New here? Follow <b>How to view a structure</b> below.
-      <div class="demo-actions" id="demo-actions">
+      <div class="demo-actions">
         <button class="primary" onclick="leaveDemo(true)">Request full access</button>
         <button onclick="leaveDemo(false)">Sign in</button>
       </div>
@@ -1763,7 +1763,6 @@ const authReady = (async () => {
     demoInfo = cfg.demo;
     document.getElementById('demo-btn').hidden = false;
   }
-  demoOnly = Boolean(cfg.demoOnly && demoInfo);
   if (cfg.accessRequests && cfg.turnstileSiteKey) {
     turnstileSiteKey = cfg.turnstileSiteKey;
     document.getElementById('request-link').hidden = false;
@@ -1918,9 +1917,6 @@ async function login() {
 // demo interactions only. /demo is the shareable link straight into it.
 let demoMode = false;
 let demoInfo = null;   // { count, total } from /api/config, when a demo exists
-// Demo-only site (Worker DEMO_ONLY): no login, the demo opens straight away and
-// there is nothing to sign in to, so the banner's buttons and Logout go.
-let demoOnly = false;
 
 function authHeaders() {
   return demoMode ? {} : { Authorization: `Bearer ${token}` };
@@ -1934,9 +1930,7 @@ function enterDemo() {
   document.getElementById('demo-banner').classList.add('visible');
   document.getElementById('logout-btn').textContent = 'Sign in';
   document.getElementById('app').classList.add('demo-mode');
-  document.getElementById('demo-actions').hidden = demoOnly;
-  document.getElementById('logout-btn').hidden = demoOnly;
-  if (!demoOnly && location.pathname !== '/demo') history.replaceState(null, '', '/demo');
+  if (location.pathname !== '/demo') history.replaceState(null, '', '/demo');
   showApp();
 }
 
@@ -3755,8 +3749,7 @@ document.getElementById('terms-overlay').addEventListener('click', e => {
 // first, so the set-password form being up means: stay on the login screen.
 authReady.then(() => {
   const settingPassword = document.getElementById('set-password-form').style.display === 'block';
-  if (demoOnly) enterDemo();
-  else if (token && !settingPassword) showApp();
+  if (token && !settingPassword) showApp();
   else if (!token && !settingPassword && demoInfo && location.pathname === '/demo') enterDemo();
 });
 </script>
