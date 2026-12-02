@@ -81,6 +81,15 @@ used only by the access-request form.
 
 ## Public demo
 
+**Demo-only mode (current, 2026-12).** `DEMO_ONLY` is `"true"` in
+`worker/wrangler.jsonc`, so the whole site shows only the demo interactions, and
+only the curated dataset viewer. There is no login, and the Structural Benchmark
+is turned off (`/api/benchmark` refuses). Every API request is read as the anon
+role, so row-level security still decides which rows are visible. The page opens
+straight into the viewer, with a **How to view a structure** guide and step hints.
+The full data stays in R2 and Supabase. To bring back the signed-in site, set
+`DEMO_ONLY` to `"false"` and redeploy.
+
 https://ppi-viewer.ppi-viewer-ccdm.workers.dev/demo opens the viewer without
 signing in, limited to a few interactions, with a banner offering **Request
 full access** and **Sign in**. The login page also has **Explore the demo**.

@@ -221,6 +221,31 @@
   .demo-actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .demo-actions button.primary:hover { background: var(--accent-hover); }
   .demo-actions button:not(.primary):hover { border-color: var(--accent); }
+  /* Step-by-step guide, shown in demo mode only */
+  .demo-guide, .demo-step, .placeholder-steps { display: none; }
+  #app.demo-mode .demo-guide { display: block; }
+  #app.demo-mode .demo-step { display: block; }
+  #app.demo-mode .placeholder-steps { display: block; }
+  #app.demo-mode .placeholder-default { display: none; }
+  .demo-guide {
+    margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 7px; background: var(--bg-sunken);
+    font-size: .78rem; color: var(--text-muted); line-height: 1.5;
+  }
+  .demo-guide summary {
+    cursor: pointer; font-weight: 600; color: var(--text-hi); font-size: .82rem; list-style-position: inside;
+  }
+  .demo-guide ol { margin: 8px 0 2px; padding-left: 18px; }
+  .demo-guide li { margin-bottom: 7px; }
+  .demo-guide li b { color: var(--text-soft); }
+  .demo-guide .tip { margin-top: 6px; font-size: .72rem; color: var(--text-faint); }
+  .demo-step {
+    margin: 0 0 8px; font-size: .74rem; color: var(--accent-2); font-weight: 600; line-height: 1.45;
+  }
+  .demo-step span { color: var(--text-faint); font-weight: 400; }
+  .placeholder-steps { text-align: left; font-size: .9rem; line-height: 1.9; }
+  .placeholder-steps ol { padding-left: 20px; }
+  .placeholder-steps b { color: var(--text-soft); }
   .login-btn.secondary { background: none; border: 1px solid var(--border); color: var(--text); margin-top: 14px; }
   .login-btn.secondary:hover { background: none; border-color: var(--accent); }
 
@@ -1039,7 +1064,8 @@
     <div class="demo-banner" id="demo-banner">
       <b>Demo</b> — showing <b id="demo-count">0</b> of <b id="demo-total">0</b> curated
       effector–host interactions, each predicted with five structure prediction methods.
-      <div class="demo-actions">
+      New here? Follow <b>How to view a structure</b> below.
+      <div class="demo-actions" id="demo-actions">
         <button class="primary" onclick="leaveDemo(true)">Request full access</button>
         <button onclick="leaveDemo(false)">Sign in</button>
       </div>
@@ -1061,6 +1087,31 @@
       <!-- ── Tab 1: find an interaction ── -->
       <div class="tab-pane active" id="pane-browse">
 
+      <details class="demo-guide" id="demo-guide" open>
+        <summary>How to view a structure</summary>
+        <ol>
+          <li><b>Select an interaction.</b> Click one of the interactions under
+            <i>Matching Interactions</i> below. The filters are optional; with only a
+            few interactions you can skip them.</li>
+          <li><b>Choose a prediction method.</b> The <b>Model</b> tab opens. Click one of
+            AlphaFold3, AlphaFold-Multimer, Boltz-2, ESMFold2 or Chai-1. The number on each
+            button is its ranking score (0.8·ipTM + 0.2·pTM, higher is better). A greyed-out
+            button means that method has no model for this pair.</li>
+          <li><b>Click Load Structure.</b> The predicted complex appears on the right:
+            chain A is the pathogen effector, chain B is the host target.</li>
+          <li><b>Explore it.</b> Drag to rotate, scroll to zoom, click an atom to label its
+            residue. In the <b>Display</b> tab, change the style (Cartoon, Stick, Surface),
+            tick <i>Color by pLDDT confidence</i>, or click <b>Highlight Interface</b> to mark
+            the residues where the two proteins meet.</li>
+          <li><b>Compare and read more.</b> On the Model tab, <b>📊 Compare all prediction
+            scores</b> puts the five methods side by side. The <b>Details</b> tab has the
+            curated annotation and the reference.</li>
+        </ol>
+        <div class="tip">To try another method, go back to the Model tab, pick it and click
+          Load Structure again. The buttons at the bottom right of the viewer reset the view,
+          show sequences (≡) and export images or files (⬇).</div>
+      </details>
+
       <button class="section-toggle" id="filters-toggle" onclick="toggleFilters()" aria-expanded="true">
         <span>Filter Interactions</span><span class="chev">&#9662;</span>
       </button>
@@ -1075,6 +1126,7 @@
         <button class="clear-filters-btn" id="clear-filters-btn" onclick="clearFilters()" disabled>Clear filters</button>
       </div>
 
+      <div class="demo-step">Step 1 — click an interaction <span>(the Model tab then opens)</span></div>
       <div class="section-label">Matching Interactions (<span id="entry-count">0</span>)</div>
       <div class="pair-list" id="entry-list">
         <div class="pair-empty">Loading…</div>
@@ -1094,11 +1146,13 @@
         📊 Compare all prediction scores
       </button>
 
+      <div class="demo-step">Step 2 — choose a prediction method <span>(number = ranking score, higher is better)</span></div>
       <div class="section-label">Prediction Method</div>
       <div class="method-row" id="method-row">
         <span style="color:var(--text-faint);font-size:.8rem">Select an interaction first</span>
       </div>
 
+      <div class="demo-step" style="margin-top:12px">Step 3 — click Load Structure <span>(the complex appears on the right)</span></div>
       <button class="load-btn" id="load-btn" onclick="loadStructure()" disabled>Load Structure</button>
       <div class="status-msg" id="status"></div>
       <div class="pane-hint">
@@ -1223,7 +1277,14 @@
         <line x1="32" y1="58" x2="50" y2="28" stroke="currentColor" stroke-width="3"/>
         <line x1="32" y1="65" x2="68" y2="65" stroke="currentColor" stroke-width="3"/>
       </svg>
-      <p>Select a protein pair and prediction method to view</p>
+      <p class="placeholder-default">Select a protein pair and prediction method to view</p>
+      <div class="placeholder-steps">
+        <ol>
+          <li><b>Select an interaction</b> from the list on the left</li>
+          <li><b>Choose a prediction method</b> in the Model tab</li>
+          <li>Click <b>Load Structure</b></li>
+        </ol>
+      </div>
     </div>
     <div class="spinner" id="spinner"><div class="spin"></div></div>
 
@@ -1702,6 +1763,7 @@ const authReady = (async () => {
     demoInfo = cfg.demo;
     document.getElementById('demo-btn').hidden = false;
   }
+  demoOnly = Boolean(cfg.demoOnly && demoInfo);
   if (cfg.accessRequests && cfg.turnstileSiteKey) {
     turnstileSiteKey = cfg.turnstileSiteKey;
     document.getElementById('request-link').hidden = false;
@@ -1856,6 +1918,9 @@ async function login() {
 // demo interactions only. /demo is the shareable link straight into it.
 let demoMode = false;
 let demoInfo = null;   // { count, total } from /api/config, when a demo exists
+// Demo-only site (Worker DEMO_ONLY): no login, the demo opens straight away and
+// there is nothing to sign in to, so the banner's buttons and Logout go.
+let demoOnly = false;
 
 function authHeaders() {
   return demoMode ? {} : { Authorization: `Bearer ${token}` };
@@ -1868,7 +1933,10 @@ function enterDemo() {
   document.getElementById('demo-total').textContent = demoInfo.total;
   document.getElementById('demo-banner').classList.add('visible');
   document.getElementById('logout-btn').textContent = 'Sign in';
-  if (location.pathname !== '/demo') history.replaceState(null, '', '/demo');
+  document.getElementById('app').classList.add('demo-mode');
+  document.getElementById('demo-actions').hidden = demoOnly;
+  document.getElementById('logout-btn').hidden = demoOnly;
+  if (!demoOnly && location.pathname !== '/demo') history.replaceState(null, '', '/demo');
   showApp();
 }
 
@@ -1882,6 +1950,7 @@ function logout() {
     demoMode = false;
     document.getElementById('demo-banner').classList.remove('visible');
     document.getElementById('logout-btn').textContent = 'Logout';
+    document.getElementById('app').classList.remove('demo-mode');
     if (location.pathname === '/demo') history.replaceState(null, '', '/');
   }
   token = null;
@@ -3686,7 +3755,8 @@ document.getElementById('terms-overlay').addEventListener('click', e => {
 // first, so the set-password form being up means: stay on the login screen.
 authReady.then(() => {
   const settingPassword = document.getElementById('set-password-form').style.display === 'block';
-  if (token && !settingPassword) showApp();
+  if (demoOnly) enterDemo();
+  else if (token && !settingPassword) showApp();
   else if (!token && !settingPassword && demoInfo && location.pathname === '/demo') enterDemo();
 });
 </script>
